@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Árvore do robô aspirador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a class presentation, clear, confident, readable from the back of the room
+   IDEA a metro map: the talk is a line of stations, the decision tree is a route the robot travels
+   PICTURE the decision tree itself, live, with the robot's room beside it
+   COLOUR white ground and ink; blue = condição, amber = ação, green = Sim, red = Não
+   TYPE Figtree 800 + Figtree, JetBrains Mono for code
+   LAYOUT metro nav on top; each scene: title, then figure + text side by side; stacks under 860px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111318,#eef1f5);--mut:light-dark(#566070,#9ca6b5);--line:light-dark(#d6dbe2,#2d343e);--soft:light-dark(#f2f4f7,#161b23);--blue:light-dark(#0a5cff,#5b93ff);--amber:light-dark(#ffb400,#ffc540);--amtx:light-dark(#8a5c00,#ffc540);--green:light-dark(#00a05a,#35d08d);--red:light-dark(#e6261f,#ff5e56);--floor:light-dark(#f8f3ea,#1a1e26);--tile:light-dark(#efe6d6,#20252e);--wood:light-dark(#495060,#5d6574)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:130px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,3.2vw,44px);margin-bottom:14px}
+h3{font-size:19px;line-height:1.25;letter-spacing:-.01em;margin-bottom:8px}
+p{margin:0 0 12px;max-width:64ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:999px;background:var(--bg);color:var(--ink);font:700 15px/1 Figtree,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}.btn:focus-visible,.st:focus-visible,input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg)}.btn[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.btn:disabled{opacity:.35;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fig{position:relative;height:clamp(360px,56svh,500px);border-radius:18px;background:var(--soft)}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--bg);border-bottom:1px solid var(--line);z-index:10}
+@media(min-width:900px){.top{position:sticky;top:0}}
+.topbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:12px max(4vw,16px) 0}
+.brand{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.brand b{font-weight:800;font-size:18px}.brand span{color:var(--mut);font-size:15px}
+.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.metro{display:flex;padding:6px max(4vw,16px) 8px}
+.st{flex:1 0 auto;min-width:104px;position:relative;background:none;border:0;color:var(--mut);font:600 13px/1.2 Figtree,system-ui,sans-serif;padding:30px 6px 6px;cursor:pointer;min-height:44px}
+.st::before,.st::after{content:"";position:absolute;top:12px;height:6px;background:var(--line)}
+.st::before{left:0;right:50%}.st::after{left:50%;right:0}
+.st:first-child::before,.st:last-child::after{display:none}
+.st.past::before,.st.past::after,.st.on::before{background:var(--blue)}
+.st i{position:absolute;left:50%;top:6px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--bg);border:4px solid var(--line);z-index:1}
+.st.past i{border-color:var(--blue)}.st.on i{background:var(--blue);border-color:var(--blue);box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 25%,transparent)}
+.st.on{color:var(--ink)}.st:hover{color:var(--ink)}
+</style>
+<header class="top">
+  <div class="topbar">
+    <div class="brand"><b>Tema 3 · Árvores de decisão</b><span>Matemática Computacional III · UNIMONTES</span></div>
+    <div class="row"><button class="btn sm" id="prev" aria-label="Cena anterior">← Anterior</button><button class="btn sm pri" id="next">Próxima →</button><button class="btn sm" id="fs">Tela cheia</button></div>
+  </div>
+  <nav class="metro scroll" id="metro" aria-label="Cenas da apresentação"></nav>
+</header>
+
+<style>
+.scene{display:none;max-width:1320px;margin:0 auto;padding:26px max(4vw,16px) 40px}
+.scene.on{display:block;animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:26px;align-items:start}
+.grid.rev{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
+@media(max-width:860px){.grid,.grid.rev{grid-template-columns:minmax(0,1fr)}}
+.lead{font-size:18px}
+.mut{color:var(--mut)}
+.cap{margin-top:12px;font-size:19px;line-height:1.4;min-height:2.9em;max-width:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px;color:var(--mut);margin:10px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lg-c{width:22px;height:15px;border:3px solid var(--blue);border-radius:4px}.lg-a{width:24px;height:15px;border:3px solid var(--amber);border-radius:9px}
+.lg-s,.lg-n{width:22px;height:5px;border-radius:3px;background:var(--green)}.lg-n{background:var(--red)}
+.notes{margin-top:26px;border-top:1px solid var(--line);padding-top:10px;color:var(--mut)}
+.notes summary{cursor:pointer;font-weight:700;color:var(--ink);min-height:44px;display:flex;align-items:center}
+.notes p{max-width:80ch}
+.code{display:inline-block;font:700 13px/1 "JetBrains Mono",ui-monospace,monospace;padding:4px 7px;border-radius:6px;border:2px solid var(--blue);color:var(--blue);white-space:nowrap}
+.code.a{border-color:var(--amber);color:var(--amtx)}
+.yes{color:var(--green);font-weight:800}.no{color:var(--red);font-weight:800}
+.panel{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px;margin:14px 0}
+.kpi{border-left:6px solid var(--blue);padding:4px 0 4px 12px}
+.kpi b{display:block;font-size:clamp(28px,3vw,38px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi.am{border-color:var(--amber)}.kpi.gr{border-color:var(--green)}.kpi.rd{border-color:var(--red)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}}
+/* tree svg */
+.tr .e{stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.tr .e.on{stroke-width:6;stroke-dasharray:12 7;animation:flow .7s linear infinite}
+.tr .e.on.sim{stroke:var(--green)}.tr .e.on.nao{stroke:var(--red)}
+.tr .hid{display:none}.tr .dim{opacity:.28}
+.tr .el rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.tr .el text{font:700 13px Figtree,sans-serif;text-anchor:middle}
+.tr .el.sim text{fill:var(--green)}.tr .el.nao text{fill:var(--red)}
+.tr .el.on.sim rect{fill:var(--green);stroke:var(--green)}.tr .el.on.nao rect{fill:var(--red);stroke:var(--red)}.tr .el.on text{fill:#fff}
+.tr .n .b{fill:var(--bg);stroke-width:3}
+.tr .n.c .b{stroke:var(--blue)}.tr .n.a .b{stroke:var(--amber)}
+.tr .n text{text-anchor:middle;fill:var(--ink)}
+.tr .cd{font:800 13px Figtree,sans-serif}.tr .n.c .cd{fill:var(--blue)}.tr .n.a .cd{fill:var(--amtx)}
+.tr .lb{font:600 14px Figtree,sans-serif}
+.tr .n.path.c .b{fill:color-mix(in srgb,var(--blue) 15%,var(--bg))}
+.tr .n.act.c .b{fill:var(--blue)}.tr .n.act.c text{fill:#fff}
+.tr .n.act.a .b,.tr .n.leaf .b{fill:var(--amber);stroke:var(--ink)}.tr .n.act.a text,.tr .n.leaf text{fill:#17120a}
+.tr .n.stk .b{stroke-dasharray:7 4;stroke-width:4}
+.tr .ring{fill:none;stroke-width:3;transform-box:fill-box;transform-origin:center;animation:ring 1.1s ease-out infinite}
+.tr .n.c .ring{stroke:var(--blue)}.tr .n.a .ring{stroke:var(--amber)}
+.tr .n.new>.in{transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.3,1.7,.5,1)}
+.tr .bd circle{fill:var(--ink)}.tr .bd text{fill:var(--bg)!important;font:800 13px Figtree,sans-serif}
+.tr .lvl{stroke:var(--line);stroke-dasharray:3 6}.tr .lvt{fill:var(--mut);font:600 13px Figtree,sans-serif}
+@keyframes flow{to{stroke-dashoffset:-19}}
+@keyframes ring{from{transform:scale(.95);opacity:.9}to{transform:scale(1.16);opacity:0}}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+</style>
+
+<!-- ABERTURA -->
+<style>
+.cover h1{font-size:clamp(36px,4.6vw,60px);max-width:18ch;margin-bottom:18px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin:18px 0}
+.facts div{border-top:5px solid var(--ink);padding-top:6px}
+.facts b{display:block;font-size:34px;font-weight:800;line-height:1.05}
+.facts span{font-size:14px;color:var(--mut)}
+.facts .c{border-color:var(--blue)}.facts .a{border-color:var(--amber)}
+</style>
+<section class="scene cover" id="abertura">
+  <h1>Como um robô aspirador decide o que fazer</h1>
+  <div class="grid">
+    <div>
+      <div class="fig"><svg class="tr" id="t-cover" role="img" aria-label="Árvore de decisão do robô aspirador percorrida em leituras sorteadas"></svg></div>
+      <p class="cap" id="cover-cap">Sorteando leituras de sensores…</p>
+    </div>
+    <div>
+      <p class="lead"><b>Pergunta</b> aos sensores = nó interno.<br><b>Ação</b> = folha.<br>O robô desce da raiz até uma folha e <b>age</b>.</p>
+      <div class="legend"><span><i class="lg-c"></i>condição (nó interno)</span><span><i class="lg-a"></i>ação (folha)</span><span><i class="lg-s"></i>Sim</span><span><i class="lg-n"></i>Não</span></div>
+      <div class="facts">
+        <div class="c"><b>5</b><span>condições</span></div>
+        <div class="a"><b>6</b><span>ações</span></div>
+        <div><b>11 · 10</b><span>vértices · arestas</span></div>
+        <div><b>4</b><span>altura da árvore</span></div>
+      </div>
+      <button class="btn pri" data-go="grafo">Começar →</button>
+      <p class="mut" style="margin-top:14px;font-size:14px">Navegue com as setas ← → do teclado.</p>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>Apresentar o tema: o professor pediu uma árvore de decisão para um robô aspirador simples. A árvore ao lado está "ao vivo": a cada poucos segundos sorteamos leituras dos sensores e o caminho aceso mostra a decisão que o robô tomaria.</p>
+    <p>Combinar as cores com a turma desde já: azul é pergunta, amarelo é ação, verde é Sim e vermelho é Não.</p>
+  </details>
+</section>
+
+<!-- ÁRVORE É GRAFO -->
+<style>
+.gr .ge{stroke:var(--ink);stroke-width:3;stroke-linecap:round;transition:opacity .3s}
+.gr .ge.gone{stroke:var(--mut);stroke-dasharray:4 7;opacity:.55}
+.gr .ge.x{display:none}
+.gr .ge.cyc{stroke:var(--red);stroke-width:7;stroke-dasharray:12 7;animation:flow .7s linear infinite}
+.gr .ge.ok{stroke:var(--green);stroke-width:5}
+.gr .gv circle{fill:var(--bg);stroke:var(--ink);stroke-width:3}
+.gr .gv text{font:800 16px Figtree,sans-serif;text-anchor:middle;fill:var(--ink)}
+.gr .gv.k2 circle{stroke:var(--amber);fill:color-mix(in srgb,var(--amber) 28%,var(--bg))}
+.gr .gv.root circle{fill:var(--ink)}.gr .gv.root text{fill:var(--bg)}
+.gr .gv.int circle{stroke:var(--blue);fill:color-mix(in srgb,var(--blue) 16%,var(--bg))}
+.gr .gv.leaf circle{stroke:var(--amber);fill:color-mix(in srgb,var(--amber) 32%,var(--bg))}
+.gr .role{font:600 14px Figtree,sans-serif;fill:var(--mut)}
+.gr .brk{stroke:var(--ink);stroke-width:2;fill:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.chip b{font-weight:800}
+dl.defs{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);font-size:18px}
+dl.defs dt{font-weight:800;padding:12px 16px 12px 0;border-bottom:1px solid var(--line)}
+dl.defs dd{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+</style>
+<section class="scene" id="grafo">
+  <h2>Toda árvore é um grafo, mas nem todo grafo é árvore</h2>
+  <div class="grid">
+    <div>
+      <div class="fig" style="height:clamp(330px,48svh,440px)"><svg class="gr" id="g-svg" role="img" aria-label="Grafo de 6 vértices transformado em árvore"></svg></div>
+      <div class="chips" id="g-chips"></div>
+      <p class="cap" id="g-cap"></p>
+      <div class="row" id="g-ctl"><button class="btn" data-a="prev">← Passo</button><button class="btn pri" data-a="next">Próximo passo →</button><button class="btn" data-a="play">Rodar</button><span class="mut cnt"></span></div>
+    </div>
+    <div>
+      <dl class="defs">
+        <dt>Árvore</dt><dd><b>conexa</b> + <b>sem ciclo</b></dd>
+        <dt>Arestas</dt><dd>|E| = |V| − 1</dd>
+        <dt>Raiz</dt><dd>onde tudo começa (1ª pergunta)</dd>
+        <dt>Nó interno</dt><dd>tem filhos → <b>pergunta</b></dd>
+        <dt>Folha</dt><dd>sem filhos → <b>ação</b></dd>
+        <dt>Altura</dt><dd>maior caminho raiz → folha</dd>
+      </dl>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>Mostrar a relação árvore × grafo passo a passo: começamos com um grafo com ciclos, tiramos arestas até não haver ciclo (vira árvore), mostramos que tirar mais uma desconecta (floresta) e por fim "penduramos" a árvore pela raiz.</p>
+    <p>Frase-chave: árvore é o grafo conexo com o menor número possível de arestas. É por isso que, na árvore de decisão, de cada situação existe um único caminho até a ação.</p>
+  </details>
+</section>
+
+<!-- SENSORES E AÇÕES -->
+<style>
+.robo{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:26px;align-items:start}
+@media(max-width:860px){.robo{grid-template-columns:minmax(0,1fr)}}
+.rb-fig{aspect-ratio:1;max-width:440px;width:100%;margin:0 auto}
+.rb-fig svg{width:100%;height:100%;display:block}
+.rb .mk circle{fill:var(--bg);stroke:var(--blue);stroke-width:3}.rb .mk text{font:800 15px Figtree,sans-serif;text-anchor:middle;fill:var(--blue)}
+.rb .ld{stroke:var(--mut);stroke-width:2;stroke-dasharray:4 4}
+.rb .part{transition:filter .2s,opacity .2s}
+.rb .mk{cursor:pointer}
+.rb.focus .part{opacity:.35}.rb.focus .part.hot{opacity:1;filter:drop-shadow(0 0 8px var(--blue))}
+.rb .mk.hot circle{fill:var(--blue)}.rb .mk.hot text{fill:#fff}
+.rb .brush{transform-box:fill-box;transform-origin:center;animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+tr.hot td{background:color-mix(in srgb,var(--blue) 10%,var(--bg))}
+#t-cond tbody tr{cursor:pointer}
+</style>
+<section class="scene" id="sensores">
+  <h2>O robô pergunta, os sensores respondem</h2>
+  <div class="robo">
+    <div>
+      <div class="rb-fig"><svg class="rb" id="rb" viewBox="0 0 420 420" role="img" aria-label="Robô aspirador visto de cima com seus sensores numerados de C1 a C5">
+        <circle cx="214" cy="218" r="160" fill="#000" opacity=".12"/>
+        <circle cx="210" cy="210" r="158" fill="#2b3039"/>
+        <circle cx="210" cy="210" r="126" fill="#3a404b"/>
+        <rect x="140" y="236" width="140" height="22" rx="11" fill="#1c2027"/>
+        <g class="brush" ><g transform="translate(116 118)"><line x1="0" y1="0" x2="0" y2="-34" stroke="#c9ced6" stroke-width="3"/><line x1="0" y1="0" x2="29" y2="17" stroke="#c9ced6" stroke-width="3"/><line x1="0" y1="0" x2="-29" y2="17" stroke="#c9ced6" stroke-width="3"/><circle r="7" fill="#596170"/></g></g>
+        <circle cx="210" cy="172" r="26" fill="#4a515d"/><circle cx="210" cy="172" r="26" fill="none" stroke="#35d08d" stroke-width="4"/>
+        <g class="part" data-k="C3"><path d="M69 158.7 A150 150 0 0 1 351 158.7" fill="none" stroke="#7d8696" stroke-width="16" stroke-linecap="round"/><rect x="196" y="62" width="28" height="9" rx="4" fill="#9fb8ff"/></g>
+        <g class="part" data-k="C2" fill="#ff5e56"><circle cx="97" cy="131" r="8"/><circle cx="163" cy="80" r="8"/><circle cx="257" cy="80" r="8"/><circle cx="323" cy="131" r="8"/></g>
+        <g class="part" data-k="C4"><rect x="62" y="192" width="14" height="36" rx="5" fill="#9fb8ff"/></g>
+        <g class="part" data-k="C5"><circle cx="210" cy="247" r="9" fill="#35d08d"/><circle cx="210" cy="247" r="17" fill="none" stroke="#35d08d" stroke-width="2" stroke-dasharray="4 4"/></g>
+        <g class="part" data-k="C1"><rect x="175" y="290" width="70" height="32" rx="6" fill="none" stroke="#c9ced6" stroke-width="3"/><rect x="245" y="300" width="6" height="12" rx="2" fill="#c9ced6"/><rect x="180" y="295" width="26" height="22" rx="3" fill="#ff5e56"/></g>
+        <line class="ld" x1="97" y1="131" x2="48" y2="96"/><line class="ld" x1="330" y1="120" x2="372" y2="96"/><line class="ld" x1="62" y1="222" x2="46" y2="290"/><line class="ld" x1="226" y1="250" x2="372" y2="300"/><line class="ld" x1="210" y1="322" x2="210" y2="378"/>
+        <g class="mk" data-k="C2"><circle cx="34" cy="88" r="21"/><text x="34" y="93">C2</text></g>
+        <g class="mk" data-k="C3"><circle cx="386" cy="88" r="21"/><text x="386" y="93">C3</text></g>
+        <g class="mk" data-k="C4"><circle cx="34" cy="300" r="21"/><text x="34" y="305">C4</text></g>
+        <g class="mk" data-k="C5"><circle cx="386" cy="300" r="21"/><text x="386" y="305">C5</text></g>
+        <g class="mk" data-k="C1"><circle cx="210" cy="396" r="21"/><text x="210" y="401">C1</text></g>
+      </svg></div>
+      <p class="mut" style="text-align:center;font-size:14px;margin:6px auto 0">Frente do robô para cima. Clique num sensor para destacar.</p>
+    </div>
+    <div>
+      <h3>5 perguntas (nós internos)</h3>
+      <div class="scroll"><table class="stack" id="t-cond">
+        <thead><tr><th>Nó</th><th>Pergunta</th><th>Quem responde</th><th>Sim →</th><th>Não →</th></tr></thead>
+        <tbody>
+          <tr data-k="C1"><td data-l="Nó"><span class="code">C1</span></td><td data-l="Pergunta">Bateria abaixo de 20%?</td><td data-l="Sensor">Medidor de bateria</td><td data-l="Sim →"><span class="code a">A1</span></td><td data-l="Não →"><span class="code">C2</span></td></tr>
+          <tr data-k="C2"><td data-l="Nó"><span class="code">C2</span></td><td data-l="Pergunta">Degrau à frente?</td><td data-l="Sensor">Sensores de queda</td><td data-l="Sim →"><span class="code a">A2</span></td><td data-l="Não →"><span class="code">C3</span></td></tr>
+          <tr data-k="C3"><td data-l="Nó"><span class="code">C3</span></td><td data-l="Pergunta">Obstáculo à frente?</td><td data-l="Sensor">Para-choque e sensor frontal</td><td data-l="Sim →"><span class="code">C4</span></td><td data-l="Não →"><span class="code">C5</span></td></tr>
+          <tr data-k="C4"><td data-l="Nó"><span class="code">C4</span></td><td data-l="Pergunta">Lado esquerdo livre?</td><td data-l="Sensor">Sensor de parede lateral</td><td data-l="Sim →"><span class="code a">A3</span></td><td data-l="Não →"><span class="code a">A4</span></td></tr>
+          <tr data-k="C5"><td data-l="Nó"><span class="code">C5</span></td><td data-l="Pergunta">Sujeira no piso?</td><td data-l="Sensor">Sensor acústico de sujeira</td><td data-l="Sim →"><span class="code a">A5</span></td><td data-l="Não →"><span class="code a">A6</span></td></tr>
+        </tbody></table></div>
+      <h3 style="margin-top:22px">6 ações (folhas)</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Folha</th><th>Ação</th><th>Na prática</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Folha"><span class="code a">A1</span></td><td data-l="Ação">Voltar à base</td><td data-l="Faz">Vai até a base e carrega</td></tr>
+          <tr><td data-l="Folha"><span class="code a">A2</span></td><td data-l="Ação">Parar e recuar</td><td data-l="Faz">Dá ré e gira 180°</td></tr>
+          <tr><td data-l="Folha"><span class="code a">A3</span></td><td data-l="Ação">Virar à esquerda</td><td data-l="Faz">Gira 90° ↺</td></tr>
+          <tr><td data-l="Folha"><span class="code a">A4</span></td><td data-l="Ação">Virar à direita</td><td data-l="Faz">Gira 90° ↻</td></tr>
+          <tr><td data-l="Folha"><span class="code a">A5</span></td><td data-l="Ação">Aspirar em modo turbo</td><td data-l="Faz">Para e suga forte</td></tr>
+          <tr><td data-l="Folha"><span class="code a">A6</span></td><td data-l="Ação">Seguir em frente</td><td data-l="Faz">Anda e pergunta de novo</td></tr>
+        </tbody></table></div>
+      <p class="mut" style="margin-top:12px;font-size:15px">5 perguntas e 6 ações <span class="yes">✓</span> (pedido: 4 a 6 de cada)</p>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>Cada condição da árvore é uma pergunta de Sim ou Não que um sensor real consegue responder. Clicar nas linhas da tabela para mostrar onde fica cada sensor no robô.</p>
+    <p>A ordem das perguntas é uma decisão de projeto: bateria e degrau vêm primeiro porque são segurança. Não adianta desviar de um sofá se o robô vai cair da escada ou morrer no meio da sala.</p>
+  </details>
+</section>
+
+<!-- CONSTRUÇÃO -->
+<style>
+.vset{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;margin:6px 0 14px}
+.elist{list-style:none;margin:0;padding:0;columns:2;column-gap:14px;font:500 14px/1.9 "JetBrains Mono",ui-monospace,monospace}
+.elist li{break-inside:avoid;white-space:nowrap}
+.elist li.new{color:var(--blue);font-weight:700}
+.chk{font-size:17px;font-weight:700;margin:4px 0 10px}
+</style>
+<section class="scene" id="construcao">
+  <h2>Montando a árvore, vértice por vértice</h2>
+  <div class="grid">
+    <div>
+      <div class="fig"><svg class="tr" id="t-build" role="img" aria-label="Árvore de decisão sendo construída"></svg></div>
+      <p class="cap" id="b-cap"></p>
+      <div class="row" id="b-ctl"><button class="btn" data-a="prev">← Passo</button><button class="btn pri" data-a="play">Rodar</button><button class="btn" data-a="next">Passo →</button><button class="btn" data-a="reset">Recomeçar</button><span class="mut cnt"></span></div>
+    </div>
+    <div class="panel">
+      <div class="kpis" style="margin-top:0"><div class="kpi"><b id="b-v">0</b><span>vértices |V|</span></div><div class="kpi am"><b id="b-e">0</b><span>arestas |E|</span></div></div>
+      <p class="chk" id="b-chk">|E| = |V| − 1</p>
+      <h3>V (vértices)</h3>
+      <div class="vset" id="b-vset"></div>
+      <h3>E (arestas)</h3>
+      <ul class="elist" id="b-elist"></ul>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>A árvore é montada nível por nível. Cada vértice novo entra ligado por exatamente uma aresta a um vértice que já existe, então nunca se forma ciclo e a contagem |E| = |V| − 1 vale em todo passo.</p>
+    <p>No fim, ler as listas: V tem 11 vértices (5 condições e 6 ações) e E tem 10 arestas, cada uma marcada como Sim ou Não.</p>
+  </details>
+</section>
+
+<!-- PERCURSOS -->
+<style>
+.trv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:22px;align-items:start}
+@media(max-width:860px){.trv{grid-template-columns:minmax(0,1fr)}}
+pre.cd{margin:0;padding:12px 0;background:var(--soft);border-radius:12px;font:500 14px/1.75 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto}
+pre.cd span{display:block;padding:0 14px;white-space:pre}
+pre.cd span.hl{background:color-mix(in srgb,var(--blue) 22%,transparent);box-shadow:inset 4px 0 var(--blue)}
+.stack-box{display:flex;flex-direction:column-reverse;gap:6px;min-height:150px;justify-content:flex-start}
+.frame{font:600 14px "JetBrains Mono",ui-monospace,monospace;border:2px solid var(--line);border-radius:8px;padding:6px 10px;white-space:nowrap}
+.frame:last-child{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--bg))}
+.seq{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px;margin-top:14px}
+.seq div{border:2px dashed var(--line);border-radius:10px;text-align:center;padding:8px 0 6px;font:800 15px Figtree,sans-serif;min-height:56px}
+.seq div small{display:block;font:600 12px Figtree,sans-serif;color:var(--mut)}
+.seq div.f{border-style:solid;border-color:var(--blue);color:var(--blue)}.seq div.f.a{border-color:var(--amber);color:var(--amtx)}
+@media(max-width:600px){.seq{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.rng{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+input[type=range]{accent-color:var(--blue);height:32px;width:150px}
+</style>
+<section class="scene" id="percursos">
+  <h2>Três formas de visitar todos os nós</h2>
+  <div class="row" style="margin-bottom:14px" id="trv-kind">
+    <button class="btn" data-k="pre" aria-pressed="true">Pré-ordem</button>
+    <button class="btn" data-k="in" aria-pressed="false">Em ordem</button>
+    <button class="btn" data-k="pos" aria-pressed="false">Pós-ordem</button>
+  </div>
+  <div class="trv">
+    <div>
+      <h3>Código recursivo</h3>
+      <pre class="cd" id="trv-code"></pre>
+      <h3 style="margin-top:16px">Pilha de chamadas</h3>
+      <div class="stack-box" id="trv-stack"></div>
+      <p class="mut" style="font-size:14px;margin-top:8px">Destacada = rodando agora.</p>
+    </div>
+    <div>
+      <div class="fig"><svg class="tr" id="t-trv" role="img" aria-label="Percurso na árvore com a ordem de visita numerada"></svg></div>
+      <p class="cap" id="trv-cap"></p>
+      <div class="row" id="trv-ctl"><button class="btn" data-a="prev">← Passo</button><button class="btn pri" data-a="play">Rodar</button><button class="btn" data-a="next">Passo →</button><button class="btn" data-a="reset">Recomeçar</button><label class="rng">Velocidade <input type="range" id="trv-speed" min="1" max="10" value="5"></label><span class="mut cnt"></span></div>
+    </div>
+  </div>
+  <div class="seq" id="trv-seq"></div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>R é a raiz do subárvore atual, E é o lado Sim (esquerda) e D é o lado Não (direita). Os três percursos visitam os mesmos 11 nós; só muda o momento em que o nó é anotado.</p>
+    <p>Pré-ordem lista cada pergunta antes das respostas, como ler o manual do robô de cima para baixo. Pós-ordem só anota um nó depois dos filhos, útil para calcular algo de baixo para cima (como a altura). A pilha mostra a recursão acontecendo: cada nó "espera" os filhos terminarem.</p>
+  </details>
+</section>
+
+<!-- CENÁRIOS -->
+<style>
+.scbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:700px){.scbtns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.scb{border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);text-align:left;padding:10px 14px;cursor:pointer;font:inherit;min-height:44px}
+.scb b{display:block;font-size:16px}.scb span{font-size:14px;color:var(--mut)}
+.scb[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.say{display:flex;gap:14px;align-items:center;border-radius:14px;padding:12px 16px;background:var(--ink);color:var(--bg);font-size:21px;font-weight:500;min-height:72px;margin-bottom:14px}
+.say b{font-weight:800}.say .yes,.say .no{padding:1px 10px;border-radius:999px;color:#fff}.say .yes{background:var(--green)}.say .no{background:var(--red)}
+.say .pill{flex:none;background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:800;white-space:nowrap}
+.sc-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:860px){.sc-grid{grid-template-columns:minmax(0,1fr)}}
+.sc-low{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:860px){.sc-low{grid-template-columns:minmax(0,1fr)}}
+.an{white-space:nowrap}
+.an .yes,.an .no{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff}.an .yes{background:var(--green)}.an .no{background:var(--red)}
+.an .skip{color:var(--mut);font-style:italic}
+tr.ask td{background:color-mix(in srgb,var(--blue) 12%,var(--bg))}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:36px}
+.sw input{width:20px;height:20px;accent-color:var(--blue)}
+ol.log{margin:0;padding-left:22px;font-size:15px;max-height:260px;overflow:auto}
+ol.log li{margin-bottom:4px}ol.log li:last-child{font-weight:700}
+</style>
+<section class="scene" id="cenarios">
+  <h2>Três leituras de sensores, três caminhos na árvore</h2>
+  <div class="scbtns" id="sc-btns"></div>
+  <div class="say" id="sc-sayb"><span class="pill" id="sc-dec">0 decisões</span><span id="sc-say"></span></div>
+  <div class="sc-grid">
+    <div class="fig"><canvas id="lr-cv" aria-label="Sala vista de cima com o robô e o que seus sensores veem"></canvas></div>
+    <div class="fig"><svg class="tr" id="t-sc" role="img" aria-label="Árvore de decisão com o caminho do cenário"></svg></div>
+  </div>
+  <div class="row" id="sc-ctl" style="margin-top:14px"><button class="btn" data-a="prev">← Passo</button><button class="btn pri" data-a="play">Rodar</button><button class="btn" data-a="next">Passo →</button><button class="btn" data-a="reset">Recomeçar</button><span class="mut cnt"></span></div>
+  <div class="sc-low">
+    <div class="panel"><h3>Sensores</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Nó</th><th>Sensor</th><th>Leitura</th><th>Resposta</th></tr></thead><tbody id="sc-sens"></tbody></table></div>
+    </div>
+    <div class="panel"><h3>Passo a passo</h3><ol class="log" id="sc-log"></ol></div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>Cenário 1: o robô chega num canto. Bateria ok, sem degrau, há obstáculo e a esquerda está bloqueada, então ele vira à direita. São 4 perguntas, o pior caso.</p>
+    <p>Cenário 2: mesmo com sujeira e caminho livre, a bateria em 15% decide tudo na primeira pergunta. Os outros sensores nem são consultados: é a árvore "podando" perguntas desnecessárias.</p>
+    <p>Cenário 3: caminho livre com migalhas, o robô liga o turbo. Também são 4 perguntas, mas C4 não é consultado porque está no outro ramo. Se der tempo, usar "Monte o seu" com a turma escolhendo as leituras (por exemplo, degrau à frente).</p>
+  </details>
+</section>
+
+<!-- ALTURA -->
+<style>
+.drow{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em 4.2em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.drow .bar{height:22px;border-radius:6px;background:var(--soft);overflow:hidden}
+.drow .bar i{display:block;height:100%;background:var(--amber)}
+.drow b{text-align:right;font-variant-numeric:tabular-nums}.drow small{text-align:right;color:var(--mut);font-size:13px;white-space:nowrap}
+.drow.hd{color:var(--mut);font-size:13px;font-weight:700}
+.math{font:500 15px/1.9 "JetBrains Mono",ui-monospace,monospace;background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0;overflow-x:auto}
+.math div{white-space:nowrap}
+</style>
+<section class="scene" id="altura">
+  <h2>Altura 4: no pior caso, 4 perguntas até agir</h2>
+  <div class="grid">
+    <div>
+      <div class="fig"><svg class="tr" id="t-h" role="img" aria-label="Árvore de decisão organizada por níveis"></svg></div>
+      <div class="row" id="h-btns" style="margin-top:12px"><button class="btn" data-m="pior" aria-pressed="true">Mais longo</button><button class="btn" data-m="melhor" aria-pressed="false">Mais curto</button><button class="btn" data-m="todas" aria-pressed="false">Todas as folhas</button></div>
+      <p class="cap" id="h-cap"></p>
+    </div>
+    <div>
+      <div class="kpis" style="margin-top:0">
+        <div class="kpi"><b>4</b><span>altura</span></div>
+        <div class="kpi rd"><b>4</b><span>máx. perguntas</span></div>
+        <div class="kpi gr"><b>1</b><span>mín. perguntas</span></div>
+        <div class="kpi am"><b>3,17</b><span>média</span></div>
+      </div>
+      <div class="drow hd"><span>Folha</span><span>Perguntas até a ação</span><span></span><small>casos*</small></div>
+      <div id="h-rows"></div>
+      <p class="mut" style="font-size:13px;margin-top:6px">* de 32 combinações possíveis dos sensores.</p>
+      <div class="math">
+        <div>|E| = |V| − 1 → 10 = 11 − 1</div>
+        <div>folhas = internos + 1 → 6 = 5 + 1</div>
+        <div>Σ graus = 2·|E| → 2 + 4·3 + 6·1 = 20</div>
+        <div>altura mínima com 6 folhas = ⌈log₂ 6⌉ = 3</div>
+        <div>média = (1 + 2 + 4 + 4 + 4 + 4) / 6 ≈ 3,17</div>
+      </div>
+      <p style="font-size:18px"><b>Por que 4 e não 3?</b> Daria para usar 3 níveis, mas <b>bateria e degrau vêm primeiro</b> por segurança.</p>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>A altura é o número de arestas do caminho mais longo da raiz até uma folha. Aqui é 4: C1 → C2 → C3 → C4 (ou C5) → ação. Isso significa que o robô faz no máximo 4 perguntas antes de agir, e no melhor caso (bateria baixa) só 1.</p>
+    <p>Destacar as contas: arestas = vértices − 1, folhas = nós internos + 1 (vale em toda árvore binária em que cada pergunta tem exatamente 2 respostas) e a soma dos graus dá o dobro das arestas. A coluna de leituras mostra a poda: metade das 32 combinações termina já na raiz.</p>
+  </details>
+</section>
+
+<!-- AO VIVO -->
+<style>
+.live{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:980px){.live{grid-template-columns:minmax(0,1fr)}}
+.roomfig{position:relative;aspect-ratio:14/9;border-radius:18px;background:var(--soft);overflow:hidden}
+.roomfig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.now{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:17px;font-weight:600;margin:0 0 10px;min-height:44px}
+.now .code{font-size:15px}
+.batt{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.batt .cell{width:120px;height:22px;border:3px solid var(--ink);border-radius:6px;padding:2px;position:relative}
+.batt .cell::after{content:"";position:absolute;right:-8px;top:5px;width:5px;height:7px;background:var(--ink);border-radius:0 2px 2px 0}
+.batt .cell i{display:block;height:100%;border-radius:2px;background:var(--green);transition:width .2s}
+.abar{display:grid;grid-template-columns:2.8em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.abar .bar{height:16px;background:var(--soft);border-radius:4px;overflow:hidden}.abar .bar i{display:block;height:100%;background:var(--amber);transition:width .25s}
+.abar b{text-align:right;font-variant-numeric:tabular-nums}
+.mini{height:230px;border-radius:14px}
+ol.llog{list-style:none;margin:0;padding:0;font:500 13px/1.7 "JetBrains Mono",ui-monospace,monospace}
+ol.llog li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ol.llog li:first-child{color:var(--ink);font-weight:700}ol.llog li{color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.warn{color:var(--red);font-weight:700}
+</style>
+<section class="scene" id="ao-vivo">
+  <h2>Demonstração: a árvore no comando do robô</h2>
+  <div class="live">
+    <div>
+      <div class="now"><span>Agora:</span><span class="code a" id="lv-code">A6</span><span id="lv-now">Seguir em frente</span><span class="warn" id="lv-warn"></span></div>
+      <div class="roomfig"><canvas id="lv-cv" aria-label="Simulação do robô aspirador limpando uma sala"></canvas></div>
+      <div class="tools">
+        <button class="btn pri" id="lv-run">Pausar</button>
+        <div class="row" id="lv-spd"><button class="btn sm" data-s="1" aria-pressed="true">1×</button><button class="btn sm" data-s="2" aria-pressed="false">2×</button><button class="btn sm" data-s="4" aria-pressed="false">4×</button></div>
+        <div class="row" id="lv-tool"><button class="btn sm" data-t="dirt" aria-pressed="true">Clique solta sujeira</button><button class="btn sm" data-t="box" aria-pressed="false">Clique põe/tira caixa</button></div>
+        <button class="btn sm" id="lv-reset">Recomeçar</button>
+      </div>
+      <p class="mut" style="font-size:14px;margin-top:10px">Clique na sala para soltar sujeira ou pôr caixas. Bateria abaixo de 20% → volta à base pela rota mais curta (BFS).</p>
+    </div>
+    <div class="panel">
+      <div class="batt"><div class="cell"><i id="lv-batbar"></i></div><span id="lv-bat">46%</span><span class="mut" style="font-size:14px;font-weight:600" id="lv-batst"></span></div>
+      <div class="kpis">
+        <div class="kpi"><b id="lv-evals">0</b><span>decisões</span></div>
+        <div class="kpi rd"><b id="lv-qs">0</b><span>perguntas</span></div>
+        <div class="kpi am"><b id="lv-clean">0</b><span>manchas limpas</span></div>
+        <div class="kpi gr"><b id="lv-cov">0%</b><span>da sala</span></div>
+      </div>
+      <div class="fig mini"><svg class="tr" id="t-live" role="img" aria-label="Último caminho percorrido na árvore"></svg></div>
+      <h3 style="margin-top:14px">Ações</h3>
+      <div id="lv-bars"></div>
+      <h3 style="margin-top:14px">Últimas decisões</h3>
+      <ol class="llog" id="lv-log"></ol>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>Aqui a árvore roda sozinha, várias vezes por segundo. A cada volta o robô lê os sensores, desce da raiz até uma folha e executa a ação. O painel mostra o último caminho e quantas vezes cada ação foi escolhida.</p>
+    <p>Interagir com a turma: soltar sujeira perto do robô (ele para e liga o turbo), colocar caixas no caminho (ele vira) e esperar a bateria cair abaixo de 20% (ele traça a rota até a base e recarrega). A escada no canto superior direito mostra o sensor de queda funcionando.</p>
+  </details>
+</section>
+
+<!-- CONCLUSÃO -->
+<style>
+.cl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px}
+@media(max-width:860px){.cl{grid-template-columns:minmax(0,1fr)}}
+.ent{list-style:none;margin:0;padding:0}
+.ent li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ent li::before{content:"✓";color:var(--green);font-weight:800;font-size:20px}
+.ent .btn{min-height:36px;padding:0 12px;font-size:13px}
+.take p{padding-left:16px;border-left:5px solid var(--blue);font-size:19px}
+.take p:nth-child(3){border-color:var(--amber)}.take p:nth-child(4){border-color:var(--green)}.take p:nth-child(5){border-color:var(--red)}
+</style>
+<section class="scene" id="conclusao">
+  <h2>A ordem das perguntas é o comportamento do robô</h2>
+  <div class="cl">
+    <div class="take">
+      <h3>O que a árvore mostra</h3>
+      <p><b>Árvore = grafo</b> conexo e sem ciclo: 11 vértices, 10 arestas.</p>
+      <p><b>Ordem = prioridade</b>: segurança primeiro (bateria, degrau).</p>
+      <p><b>Menos perguntas</b>: 32 casos → 6 caminhos, no máximo 4 perguntas.</p>
+      <p><b>Limite</b>: sem memória nem mapa. Robôs reais somam BFS/Dijkstra.</p>
+    </div>
+    <div>
+      <h3>Entregáveis pedidos pelo professor</h3>
+      <ul class="ent">
+        <li><span>Árvore desenhada, vértices e arestas listados</span><button class="btn" data-go="construcao">Ver</button></li>
+        <li><span>Tabela de condições e ações</span><button class="btn" data-go="sensores">Ver</button></li>
+        <li><span>Simulação de três cenários de sensores</span><button class="btn" data-go="cenarios">Ver</button></li>
+        <li><span>Altura e número máximo de decisões</span><button class="btn" data-go="altura">Ver</button></li>
+        <li><span>Percursos pré-ordem, em ordem e pós-ordem</span><button class="btn" data-go="percursos">Ver</button></li>
+        <li><span>Relação entre árvore e grafo</span><button class="btn" data-go="grafo">Ver</button></li>
+      </ul>
+      <h3 style="margin-top:20px">Para ir além</h3>
+      <p style="font-size:18px">Nova pergunta <span class="code">C6</span> "Lixeira cheia?" logo após a bateria → a altura vira <b>5</b>.</p>
+    </div>
+  </div>
+  <details class="notes"><summary>Roteiro de fala</summary>
+    <p>Fechar ligando à matéria: árvore é um caso especial de grafo, e as propriedades vistas (|E| = |V| − 1, altura, percursos) dizem coisas concretas sobre o robô, como o número máximo de perguntas por decisão.</p>
+    <p>Usar os botões "Ver" se o professor quiser rever algum entregável.</p>
+  </details>
+</section>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const PI=Math.PI;
+
+/* ---------- a árvore ---------- */
+const N={
+ C1:{t:'c',l:['Bateria','baixa?'],q:'Bateria abaixo de 20%?',sim:'A1',nao:'C2',x:.235,d:0},
+ A1:{t:'a',l:['Voltar','à base'],q:'Voltar à base',x:.07,d:1},
+ C2:{t:'c',l:['Degrau','à frente?'],q:'Degrau à frente?',sim:'A2',nao:'C3',x:.40,d:1},
+ A2:{t:'a',l:['Parar e','recuar'],q:'Parar e recuar',x:.25,d:2},
+ C3:{t:'c',l:['Obstáculo','à frente?'],q:'Obstáculo à frente?',sim:'C4',nao:'C5',x:.54,d:2},
+ C4:{t:'c',l:['Esquerda','livre?'],q:'Lado esquerdo livre?',sim:'A3',nao:'A4',x:.29,d:3},
+ C5:{t:'c',l:['Sujeira','no piso?'],q:'Sujeira no piso?',sim:'A5',nao:'A6',x:.79,d:3},
+ A3:{t:'a',l:['Virar à','esquerda'],q:'Virar à esquerda',x:.15,d:4},
+ A4:{t:'a',l:['Virar à','direita'],q:'Virar à direita',x:.43,d:4},
+ A5:{t:'a',l:['Aspirar','turbo'],q:'Aspirar em modo turbo',x:.67,d:4},
+ A6:{t:'a',l:['Seguir em','frente'],q:'Seguir em frente',x:.91,d:4}};
+const IDS=['C1','A1','C2','A2','C3','C4','A3','A4','C5','A5','A6'];
+const PAR={};for(const id in N){const n=N[id];if(n.sim){PAR[n.sim]=[id,'sim'];PAR[n.nao]=[id,'nao']}}
+const val=(id,s)=>({C1:s.bat<20,C2:s.deg,C3:s.obs,C4:s.esq,C5:s.suj})[id];
+function route(s){const p=[];let id='C1';while(N[id].t==='c'){const v=val(id,s);p.push([id,v]);id=v?N[id].sim:N[id].nao}return{p,leaf:id}}
+function pathState(r,leafCls,dimRest){const st={},es={};if(dimRest)IDS.forEach(i=>st[i]='dim');r.p.forEach(([id,v])=>{st[id]='path';es[v?N[id].sim:N[id].nao]='on'});st[r.leaf]=leafCls||'leaf';return{st,es}}
+
+function mkTree(svg,opt={}){
+ const T={st:{},es:{},bd:{},lv:!!opt.levels};
+ T.draw=()=>{
+  const bb=svg.getBoundingClientRect(),W=bb.width,H=bb.height;if(!W||!H)return;
+  const L=T.lv?(W<520?26:62):10,R=10,U=W-L-R;
+  let bw=Math.min(128,(.24*U-14)/1.24),bh=62,rr=0;const cmp=opt.compact||bw<88;
+  if(cmp){rr=Math.max(14,Math.min(22,.24*U/2-8));bw=bh=rr*2}
+  const top=bh/2+8,bot=bh/2+8,gy=(H-top-bot)/4;
+  const X=id=>L+bw/2+N[id].x*(U-bw),Y=id=>top+N[id].d*gy;
+  let h='';
+  if(T.lv)for(let d=0;d<5;d++){const y=top+d*gy;h+=`<line class="lvl" x1="${L-4}" x2="${W-R}" y1="${y}" y2="${y}"/><text class="lvt" x="2" y="${y+5}">${W<520?d:'nível '+d}</text>`}
+  for(const c in PAR){const[p,k]=PAR[c],s=T.es[c]||'';const x1=X(p),y1=Y(p)+bh/2,x2=X(c),y2=Y(c)-bh/2;
+   h+=`<line class="e ${k} ${s}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+   const mx=(x1+x2)/2,my=(y1+y2)/2,w=cmp?20:38,t=cmp?(k==='sim'?'S':'N'):(k==='sim'?'Sim':'Não');
+   h+=`<g class="el ${k} ${s}"><rect x="${mx-w/2}" y="${my-10}" width="${w}" height="20" rx="10"/><text x="${mx}" y="${my+4.5}">${t}</text></g>`}
+  for(const id of IDS){const n=N[id],s=T.st[id]||'',act=s.split(' ').includes('act');
+   h+=`<g class="n ${n.t} ${s}" transform="translate(${X(id)} ${Y(id)})"><g class="in">`;
+   if(cmp)h+=`${act?`<circle class="ring" r="${rr+7}"/>`:''}<circle class="b" r="${rr}"/><text class="cd" y="4.5">${id}</text>`;
+   else{const rx=n.t==='c'?10:bh/2;h+=`${act?`<rect class="ring" x="${-bw/2-6}" y="${-bh/2-6}" width="${bw+12}" height="${bh+12}" rx="${rx+6}"/>`:''}<rect class="b" x="${-bw/2}" y="${-bh/2}" width="${bw}" height="${bh}" rx="${rx}"/><text class="cd" y="-12">${id}</text><text class="lb" y="5">${n.l[0]}</text><text class="lb" y="22">${n.l[1]}</text>`}
+   h+='</g>';
+   if(T.bd[id]!=null)h+=`<g class="bd" transform="translate(${bw/2-2} ${-bh/2+2})"><circle r="12"/><text y="4.5" text-anchor="middle">${T.bd[id]}</text></g>`;
+   h+='</g>'}
+  svg.innerHTML=h};
+ T.set=(st,es,bd)=>{T.st=st||{};T.es=es||{};T.bd=bd||{};T.draw()};
+ const ro=new ResizeObserver(()=>T.draw());ro.observe(svg);
+ return T}
+
+/* ---------- player genérico ---------- */
+function mkPlayer(box,count,render,ms,min=-1){
+ const P={i:min,on:false,t:0};const b=k=>box.querySelector(`[data-a="${k}"]`);
+ const upd=()=>{const pb=b('play');if(pb)pb.textContent=P.on?'Pausar':(P.i>=count()-1?'Repetir':'Rodar');const c=box.querySelector('.cnt');if(c)c.textContent=`passo ${Math.max(0,P.i+1)} de ${count()}`;if(b('prev'))b('prev').disabled=P.i<=min;if(b('next'))b('next').disabled=P.i>=count()-1};
+ P.go=i=>{P.i=Math.max(min,Math.min(count()-1,i));render(P.i);upd()};
+ const tick=()=>{clearTimeout(P.t);if(!P.on)return;P.t=setTimeout(()=>{if(P.i<count()-1){P.go(P.i+1);tick()}else{P.on=false;upd()}},ms())};
+ P.play=()=>{if(P.i>=count()-1)P.go(min);P.on=true;if(P.i<0)P.go(0);upd();tick()};
+ P.stop=()=>{P.on=false;clearTimeout(P.t);upd()};
+ b('play')?.addEventListener('click',()=>P.on?P.stop():P.play());
+ b('next')?.addEventListener('click',()=>{P.stop();P.go(P.i+1)});
+ b('prev')?.addEventListener('click',()=>{P.stop();P.go(P.i-1)});
+ b('reset')?.addEventListener('click',()=>{P.stop();P.go(min)});
+ P.upd=upd;return P}
+
+/* ---------- cores resolvidas para o canvas ---------- */
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const K={};function resolve(){for(const n of ['bg','ink','mut','line','soft','blue','amber','green','red','floor','tile','wood']){probe.style.color=`var(--${n})`;K[n]=getComputedStyle(probe).color}}
+resolve();new MutationObserver(resolve).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',resolve);
+const al=(c,a)=>{const m=(c.match(/[\d.]+/g)||[0,0,0]).slice(0,3);return`rgba(${m[0]},${m[1]},${m[2]},${a})`};
+function fitCanvas(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);if(!w||!h)return null;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height}}
+
+function drawRobot(c,x,y,a,r,o={}){
+ c.save();c.translate(x,y);
+ c.fillStyle='rgba(0,0,0,.2)';c.beginPath();c.arc(r*.07,r*.12,r,0,7);c.fill();
+ c.rotate(a);
+ c.fillStyle='#2b3039';c.beginPath();c.arc(0,0,r,0,7);c.fill();
+ c.fillStyle='#3d4450';c.beginPath();c.arc(0,0,r*.76,0,7);c.fill();
+ c.strokeStyle=o.bump?'#ff5e56':'#808999';c.lineWidth=Math.max(2,r*.15);c.lineCap='round';c.beginPath();c.arc(0,0,r*.9,-PI*.86,-PI*.14);c.stroke();
+ c.fillStyle=o.led||'#35d08d';c.beginPath();c.arc(0,-r*.12,r*.17,0,7);c.fill();
+ c.fillStyle='#e8ebf0';c.beginPath();c.moveTo(0,-r*.66);c.lineTo(-r*.13,-r*.44);c.lineTo(r*.13,-r*.44);c.closePath();c.fill();
+ c.save();c.translate(-r*.6,-r*.6);c.rotate((o.t||0)*.012);c.strokeStyle='#c9ced6';c.lineWidth=Math.max(1,r*.05);for(let i=0;i<3;i++){c.rotate(2.094);c.beginPath();c.moveTo(0,0);c.lineTo(0,r*.36);c.stroke()}c.restore();
+ c.restore();
+ if(o.bat!=null){const w=r*1.3,bx=x-w/2,by=y-r-r*.55;c.fillStyle=al(K.ink,.85);c.fillRect(bx-2,by-2,w+4,r*.28+4);c.fillStyle=o.bat<20?K.red:K.green;c.fillRect(bx,by,w*Math.max(0,o.bat)/100,r*.28)}}
+function drawBlock(c,x,y,w,h,lab){c.fillStyle='rgba(0,0,0,.15)';c.fillRect(x+4,y+5,w,h);c.fillStyle=K.wood;c.beginPath();c.roundRect?c.roundRect(x,y,w,h,6):c.rect(x,y,w,h);c.fill();c.fillStyle='rgba(255,255,255,.14)';c.fillRect(x+3,y+3,w-6,Math.min(6,h*.15));if(lab&&w>40&&h>20){c.fillStyle='#fff';c.font='600 13px Figtree,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(lab,x+w/2,y+h/2)}}
+function drawStair(c,x,y,w,h,edges,n){const k=n||4;for(let i=0;i<k;i++){c.fillStyle=`rgba(80,88,104,${.35+i*.15})`;c.fillRect(x,y+h*i/k,w,h/k)}
+ c.strokeStyle='rgba(255,255,255,.25)';c.lineWidth=1;for(let i=1;i<k;i++){c.beginPath();c.moveTo(x,y+h*i/k);c.lineTo(x+w,y+h*i/k);c.stroke()}
+ c.strokeStyle=K.red;c.lineWidth=4;c.setLineDash([10,6]);c.beginPath();for(const e of edges){if(e==='b'){c.moveTo(x,y+h);c.lineTo(x+w,y+h)}if(e==='l'){c.moveTo(x,y);c.lineTo(x,y+h)}}c.stroke();c.setLineDash([]);
+ if(w>60){c.fillStyle='#fff';c.font='700 13px Figtree,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('escada',x+w/2,y+h*.35)}}
+function drawDock(c,x,y,w,h,glow){c.fillStyle=glow?K.amber:al(K.amber,.85);c.beginPath();c.roundRect?c.roundRect(x,y,w,h,5):c.rect(x,y,w,h);c.fill();c.fillStyle='#17120a';const cx=x+w/2,cy=y+h/2,s=Math.min(w,h)*.42;c.beginPath();c.moveTo(cx+s*.2,cy-s);c.lineTo(cx-s*.45,cy+s*.1);c.lineTo(cx,cy+s*.1);c.lineTo(cx-s*.2,cy+s);c.lineTo(cx+s*.45,cy-s*.1);c.lineTo(cx,cy-s*.1);c.closePath();c.fill()}
+function mkDirt(x,y,rnd){const parts=[];for(let i=0;i<16;i++){const a=rnd()*6.283,d=Math.sqrt(rnd())*.27;parts.push({dx:Math.cos(a)*d,dy:Math.sin(a)*d,s:.035+rnd()*.035})}return{x,y,parts,suck:0}}
+function drawDirt(c,p,X,Y,s,rx,ry){for(const q of p.parts){let px=p.x+q.dx,py=p.y+q.dy;if(p.suck>0){const u=p.suck,ang=u*4;const dx=px-rx,dy=py-ry;px=rx+(dx*Math.cos(ang)-dy*Math.sin(ang))*(1-u);py=ry+(dx*Math.sin(ang)+dy*Math.cos(ang))*(1-u)}c.fillStyle=`rgba(139,104,56,${1-p.suck*.8})`;c.beginPath();c.arc(X(px),Y(py),Math.max(1.5,q.s*s*(1-p.suck*.6)),0,7);c.fill()}}
+const angD=(a,b)=>((a-b+PI)%(2*PI)+2*PI)%(2*PI)-PI;
+let seed=7;const srnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+/* ---------- navegação ---------- */
+const SC=[['abertura','Abertura'],['grafo','Árvore é grafo'],['sensores','Sensores e ações'],['construcao','Montando a árvore'],['percursos','Percursos'],['cenarios','3 cenários'],['altura','Altura'],['ao-vivo','Ao vivo'],['conclusao','Conclusão']];
+const metro=$('#metro');metro.innerHTML=SC.map(([id,n])=>`<button class="st" data-go="${id}"><i></i>${n}</button>`).join('');
+let cur=null;const H={};
+function show(id){if(!SC.some(s=>s[0]===id))id='abertura';if(id===cur)return;if(cur&&H[cur]?.leave)H[cur].leave();cur=id;
+ $$('.scene').forEach(s=>s.classList.toggle('on',s.id===id));const ix=SC.findIndex(s=>s[0]===id);
+ $$('.st',metro).forEach((b,i)=>{b.classList.toggle('on',i===ix);b.classList.toggle('past',i<ix);b.setAttribute('aria-current',i===ix?'step':'false')});
+ $$('.st',metro)[ix].scrollIntoView({block:'nearest',inline:'center'});
+ $('#prev').disabled=ix===0;$('#next').disabled=ix===SC.length-1;
+ if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
+ window.scrollTo(0,0);if(H[id]?.enter)H[id].enter()}
+const step=d=>{const ix=SC.findIndex(s=>s[0]===cur);const n=SC[ix+d];if(n)show(n[0])};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+$('#fs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}};
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight'||e.key==='PageDown'){step(1);e.preventDefault()}if(e.key==='ArrowLeft'||e.key==='PageUp'){step(-1);e.preventDefault()}});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+/* ---------- abertura ---------- */
+const tCover=mkTree($('#t-cover'));tCover.set();
+const desc=s=>`<span class="mut">Bateria ${s.bat}% · ${s.deg?'degrau':'sem degrau'} · ${s.obs?'obstáculo':'livre'} · ${s.esq?'esq. livre':'parede à esq.'} · ${s.suj?'sujeira':'limpo'}</span>`;
+let cvT=0;
+function coverRun(){clearTimeout(cvT);const rb=Math.random();const s={bat:rb<.18?5+Math.floor(Math.random()*14):25+Math.floor(Math.random()*70),deg:Math.random()<.2,obs:Math.random()<.5,esq:Math.random()<.5,suj:Math.random()<.5};
+ const r=route(s);let k=0;
+ const f=()=>{const st={},es={};for(let j=0;j<k&&j<r.p.length;j++){const[id,v]=r.p[j];st[id]='path';es[v?N[id].sim:N[id].nao]='on'}
+  if(k<r.p.length){st[r.p[k][0]]='act';$('#cover-cap').innerHTML=`${desc(s)}<br>Perguntando: <b>${r.p[k][0]} · ${N[r.p[k][0]].q}</b>`}
+  else{st[r.leaf]='leaf';$('#cover-cap').innerHTML=`${desc(s)}<br>Ação: <b>${r.leaf} · ${N[r.leaf].q}</b> (${r.p.length} ${r.p.length===1?'pergunta':'perguntas'})`}
+  tCover.set(st,es);k++;cvT=setTimeout(k>r.p.length?coverRun:f,k>r.p.length?2600:750)};f()}
+H.abertura={enter:coverRun,leave:()=>clearTimeout(cvT)};
+
+/* ---------- árvore é grafo ---------- */
+const GE=[[1,2],[1,3],[2,4],[2,5],[3,6],[4,5],[3,5]].map(([a,b])=>({a,b,k:a+'-'+b}));
+const GP={1:[.5,.12],2:[.24,.46],3:[.76,.46],4:[.12,.86],5:[.48,.86],6:[.88,.86]};
+const GT={1:[.5,.12],2:[.3,.49],3:[.68,.49],4:[.15,.86],5:[.44,.86],6:[.68,.86]};
+const GS=[
+ {gone:[],cap:'Grafo com 6 vértices e 7 arestas. Está <b>conectado</b>, mas…'},
+ {gone:[],cyc:['2-4','4-5','2-5'],cap:'Tem <b class="no">ciclo</b>: 2 → 4 → 5 → 2. <b>Não é árvore.</b>'},
+ {gone:['4-5'],cyc:['1-2','2-5','3-5','1-3'],cap:'Tirei 4–5. Ainda tem <b class="no">ciclo</b>: 1 → 2 → 5 → 3 → 1.'},
+ {gone:['4-5','3-5'],ok:1,cap:'Tirei 3–5. Conectado e sem ciclo: <b class="yes">é árvore!</b> 5 arestas = 6 − 1.'},
+ {gone:['4-5','3-5','1-3'],cap:'Tirei mais uma: <b class="no">desconectou</b>. Virou 2 pedaços (floresta).'},
+ {gone:['4-5','3-5'],tree:1,cap:'Raiz no 1. No robô: <b>nó interno = pergunta</b>, <b>folha = ação</b>. Altura 2.'}];
+let gi=0,gm=0;
+function gInfo(st){const live=GE.filter(e=>!st.gone.includes(e.k));const adj={};for(let v=1;v<=6;v++)adj[v]=[];live.forEach(e=>{adj[e.a].push(e.b);adj[e.b].push(e.a)});const comp={};let nc=0;for(let v=1;v<=6;v++){if(comp[v])continue;nc++;const q=[v];comp[v]=nc;while(q.length){const u=q.shift();for(const w of adj[u])if(!comp[w]){comp[w]=nc;q.push(w)}}}return{E:live.length,nc,comp,acyc:live.length===6-nc}}
+function gDraw(){const svg=$('#g-svg'),bb=svg.getBoundingClientRect(),W=bb.width,H=bb.height;if(!W)return;const st=GS[gi],inf=gInfo(st);
+ const P=v=>{const a=GP[v],b=GT[v];return[34+(a[0]+(b[0]-a[0])*gm)*(W-68),26+(a[1]+(b[1]-a[1])*gm)*(H-52)]};let h='';
+ for(const e of GE){const[x1,y1]=P(e.a),[x2,y2]=P(e.b);let c='';if(st.gone.includes(e.k))c=st.tree?'x':'gone';else if(st.cyc&&st.cyc.includes(e.k))c='cyc';else if(st.ok)c='ok';h+=`<line class="ge ${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+ for(let v=1;v<=6;v++){const[x,y]=P(v);let c='';if(st.tree)c=v===1?'root':(v<4?'int':'leaf');else if(inf.nc>1&&inf.comp[v]===2)c='k2';h+=`<g class="gv ${c}"><circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y+5.5}">${v}</text></g>`;
+  if(st.tree&&gm>.95)h+=`<text class="role" x="${x+30}" y="${y+5}">${v===1?'raiz':(v<4?'interno':'folha')}</text>`}
+ if(st.tree&&gm>.95){const xb=W-22,ya=26+.12*(H-52),yb=26+.86*(H-52);h+=`<path class="brk" d="M${xb-8} ${ya} H${xb} V${yb} H${xb-8}"/><text class="role" x="${xb-8}" y="${(ya+26+.49*(H-52))/2}" text-anchor="end">altura 2</text>`}
+ svg.innerHTML=h;
+ const ch=(l,v,ok)=>`<span class="chip">${l} <b class="${ok==null?'':(ok?'yes':'no')}">${v}</b></span>`;
+ $('#g-chips').innerHTML=ch('Vértices',6)+ch('Arestas',inf.E)+ch('Conexo',inf.nc===1?'sim':'não',inf.nc===1)+ch('Acíclico',inf.acyc?'sim':'não',inf.acyc)+ch('Árvore',inf.nc===1&&inf.acyc?'sim':'não',inf.nc===1&&inf.acyc)}
+function gTween(to){const from=gm,t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/900),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;gm=from+(to-from)*e;gDraw();if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+const gP=mkPlayer($('#g-ctl'),()=>GS.length,i=>{gi=i;$('#g-cap').innerHTML=GS[i].cap;const tg=GS[i].tree?1:0;if(tg!==gm)gTween(tg);else gDraw()},()=>2600,0);
+const gro=new ResizeObserver(gDraw);gro.observe($('#g-svg'));gP.go(0);
+H.grafo={leave:()=>gP.stop()};
+
+/* ---------- sensores ---------- */
+const rb=$('#rb');let rbHot=null;
+function rbSel(k){rbHot=rbHot===k?null:k;rb.classList.toggle('focus',!!rbHot);$$('.part,.mk',rb).forEach(g=>g.classList.toggle('hot',g.dataset.k===rbHot));$$('#t-cond tbody tr').forEach(r=>r.classList.toggle('hot',r.dataset.k===rbHot))}
+$$('.mk',rb).forEach(g=>g.addEventListener('click',()=>rbSel(g.dataset.k)));
+$$('#t-cond tbody tr').forEach(r=>r.addEventListener('click',()=>rbSel(r.dataset.k)));
+let rbT=0,rbI=0;H.sensores={enter:()=>{rbHot=null;rbI=0;const f=()=>{const k=['C1','C2','C3','C4','C5'][rbI++];if(!k){rbSel(rbHot);return}rbHot=null;rbSel(k);rbT=setTimeout(f,1300)};rbT=setTimeout(f,500)},leave:()=>clearTimeout(rbT)};
+['click','keydown'].forEach(ev=>$('#sensores').addEventListener(ev,()=>clearTimeout(rbT)));
+
+/* ---------- construção ---------- */
+const BO=['C1','A1','C2','A2','C3','C4','C5','A3','A4','A5','A6'];
+const BC={C1:'<b>C1 (raiz)</b>: primeiro, a bateria.',A1:'<b>A1</b>: bateria baixa → voltar à base.',C2:'<b>C2</b>: bateria ok → tem degrau?',A2:'<b>A2</b>: degrau → parar e recuar.',C3:'<b>C3</b>: sem degrau → tem obstáculo?',C4:'<b>C4</b>: obstáculo → esquerda livre?',C5:'<b>C5</b>: caminho livre → tem sujeira?',A3:'<b>A3</b>: esquerda livre → virar à esquerda.',A4:'<b>A4</b>: esquerda bloqueada → virar à direita.',A5:'<b>A5</b>: sujeira → aspirar turbo.',A6:'<b>A6</b>: nada → seguir em frente. <b class="yes">Pronto: 11 vértices, 10 arestas.</b>'};
+const tB=mkTree($('#t-build'));
+function bRender(i){const st={},es={};IDS.forEach(id=>st[id]=BO.indexOf(id)<=i?'':'hid');for(const c in PAR)es[c]=BO.indexOf(c)<=i?'':'hid';
+ if(i>=0){const id=BO[i];st[id]='act new';if(PAR[id]){es[id]='on';st[PAR[id][0]]='path'}}tB.set(st,es);
+ $('#b-cap').innerHTML=i<0?'Árvore vazia. Clique em <b>Rodar</b>.':BC[BO[i]];
+ $('#b-v').textContent=i+1;$('#b-e').textContent=Math.max(0,i);
+ $('#b-chk').innerHTML=i<0?'|E| = |V| − 1':`|E| = |V| − 1 → ${Math.max(0,i)} = ${i+1} − 1 <span class="yes">✓</span>`;
+ $('#b-vset').innerHTML=BO.slice(0,i+1).map(id=>`<span class="code ${N[id].t==='a'?'a':''}">${id}</span>`).join('')||'<span class="mut">{ }</span>';
+ $('#b-elist').innerHTML=BO.slice(1,i+1).map((id,j)=>`<li class="${j===i-1?'new':''}">(${PAR[id][0]}, ${id}) <span class="${PAR[id][1]==='sim'?'yes':'no'}">${PAR[id][1]==='sim'?'Sim':'Não'}</span></li>`).join('')}
+const bP=mkPlayer($('#b-ctl'),()=>BO.length,bRender,()=>1500);bP.go(-1);let bFirst=true;
+H.construcao={enter:()=>{if(bFirst){bFirst=false;setTimeout(()=>{if(cur==='construcao')bP.play()},500)}},leave:()=>bP.stop()};
+
+/* ---------- percursos ---------- */
+const tT=mkTree($('#t-trv'));let tk='pre',tev=[];
+const TN={pre:'pre_ordem',in:'em_ordem',pos:'pos_ordem'},TO={pre:['V','L','R'],in:['L','V','R'],pos:['L','R','V']};
+const TL={V:'visitar(no)',L:'if no.sim: F(no.sim)',R:'if no.nao: F(no.nao)'};
+const TX={pre:'<b>Pré-ordem</b>: anota o nó → Sim → Não',in:'<b>Em ordem</b>: Sim → anota o nó → Não',pos:'<b>Pós-ordem</b>: Sim → Não → anota o nó'};
+function tBuild(){tev=[];const rec=(id,stk)=>{const s=[...stk,id];tev.push({k:'call',id,s});for(const o of TO[tk]){if(o==='V')tev.push({k:'V',id,s});else{const c=o==='L'?N[id].sim:N[id].nao;if(c){tev.push({k:o,id,s});rec(c,s)}}}tev.push({k:'ret',id,s})};rec('C1',[])}
+function tCode(hl){const f=TN[tk];const lines=[`def ${f}(no):`,...TO[tk].map(o=>'    '+TL[o].replace('F',f)),'    # fim: volta para quem chamou'];$('#trv-code').innerHTML=lines.map((l,i)=>`<span class="${i===hl?'hl':''}">${l}</span>`).join('')}
+function tRender(i){const st={},es={},bd={},vis=[];for(let j=0;j<=i;j++)if(tev[j].k==='V')vis.push(tev[j].id);
+ vis.forEach((id,n)=>{st[id]='path';bd[id]=n+1});
+ const e=i>=0?tev[i]:null;
+ if(e){e.s.forEach((id,n)=>{if(n>0)es[id]='on';if(!vis.includes(id))st[id]=(st[id]||'')+' stk'});st[e.id]=(vis.includes(e.id)?'path ':'')+'act'}
+ tT.set(st,es,bd);
+ const hl=!e?-1:e.k==='call'?0:e.k==='ret'?4:1+TO[tk].indexOf(e.k);tCode(hl);
+ $('#trv-stack').innerHTML=e?e.s.map(id=>`<div class="frame">${TN[tk]}(${id})</div>`).join(''):'<span class="mut">vazia</span>';
+ $('#trv-seq').innerHTML=Array.from({length:11},(_,n)=>vis[n]?`<div class="f ${N[vis[n]].t==='a'?'a':''}"><small>${n+1}º</small>${vis[n]}</div>`:`<div><small>${n+1}º</small>&nbsp;</div>`).join('');
+ let cap=TX[tk];if(e){const nm=TN[tk];cap=e.k==='call'?`Entrou em <b>${e.id}</b>`:e.k==='V'?`<b>Anotou ${e.id}</b> (${vis.length}º)`:e.k==='L'?`${e.id} → desce pelo <b class="yes">Sim</b>`:e.k==='R'?`${e.id} → desce pelo <b class="no">Não</b>`:`${e.id} terminou → volta`;if(i===tev.length-1)cap=`<b>Fim:</b> ${vis.join(', ')}`;cap=TX[tk]+'<br>'+cap}
+ $('#trv-cap').innerHTML=cap}
+const tSpd=$('#trv-speed');
+const tP=mkPlayer($('#trv-ctl'),()=>tev.length,tRender,()=>1400-tSpd.value*120);
+function tKind(k){tk=k;$$('#trv-kind .btn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k)));tBuild();tP.stop();tP.go(-1);$('#trv-cap').innerHTML=TX[k]}
+$$('#trv-kind .btn').forEach(b=>b.addEventListener('click',()=>{tKind(b.dataset.k);tP.play()}));
+tKind('pre');let tFirst=true;
+H.percursos={enter:()=>{if(tFirst){tFirst=false;setTimeout(()=>{if(cur==='percursos')tP.play()},600)}},leave:()=>tP.stop()};
+
+/* ---------- cenários ---------- */
+const SENS=[['C1','bat','Medidor de bateria'],['C2','deg','Sensores de queda'],['C3','obs','Para-choque e sensor frontal'],['C4','esq','Sensor de parede lateral'],['C5','suj','Sensor de sujeira']];
+const SA={C1:'O medidor de bateria',C2:'Os sensores de queda',C3:'O para-choque e o sensor frontal',C4:'O sensor de parede lateral',C5:'O sensor de sujeira'};
+const READ=(id,s)=>({C1:`marca ${s.bat}%`,C2:s.deg?'não enxergam piso à frente':'enxergam o piso normalmente',C3:s.obs?'detectam um objeto à frente':'não detectam nada à frente',C4:s.esq?'não encontra parede à esquerda':'encontra uma parede colada à esquerda',C5:s.suj?'ouve grãos batendo na escova':'não detecta sujeira'})[id];
+const FMT=(k,v)=>({bat:`${v}%`,deg:v?'degrau à frente':'piso normal',obs:v?'objeto à frente':'nada à frente',esq:v?'livre':'parede',suj:v?'sujeira':'piso limpo'})[k];
+const ACT={A1:'Vai até a base e carrega.',A2:'Dá ré e gira para longe da escada.',A3:'Gira 90° para a esquerda.',A4:'Gira 90° para a direita.',A5:'Liga o turbo e suga a sujeira.',A6:'Anda uma casa para frente.'};
+const SCN=[
+ {n:'Cenário 1',t:'Encurralado no canto',s:{bat:80,deg:false,obs:true,esq:false,suj:false}},
+ {n:'Cenário 2',t:'Bateria no fim',s:{bat:15,deg:false,obs:false,esq:true,suj:true}},
+ {n:'Cenário 3',t:'Migalhas no caminho',s:{bat:60,deg:false,obs:false,esq:true,suj:true}},
+ {n:'Monte o seu',t:'Você escolhe as leituras',s:{bat:50,deg:true,obs:false,esq:true,suj:false},custom:1}];
+$('#sc-btns').innerHTML=SCN.map((c,i)=>`<button class="scb" data-i="${i}" aria-pressed="false"><b>${c.n}</b><span>${c.t}</span></button>`).join('');
+const tS=mkTree($('#t-sc'));let scI=0,scPlan=[];
+const LR={sv:SCN[0].s,actKey:null,kf:null,t0:0,fx:{},ping:null,dirt:null,bat:80};
+function lrReset(){LR.kf=[{x:2.5,y:2.5,a:0,d:0}];LR.t0=performance.now();LR.fx={};LR.actKey=null;LR.ping=null;LR.dirt=LR.sv.suj?mkDirt(2.5,2.5,srnd):null;if(LR.dirt)LR.dirt.parts.forEach(q=>{q.dx*=1.4;q.dy*=1.4})}
+function lrAct(id){const P=(x,y,a,d)=>({x,y,a,d});LR.t0=performance.now();LR.fx={};const k0=P(2.5,2.5,0,0);
+ const m={A6:[P(2.5,1.5,0,900)],A3:[P(2.5,2.5,-PI/2,800)],A4:[P(2.5,2.5,PI/2,800)],A2:[P(2.5,2.5,0,500),P(2.5,3.05,0,800),P(2.5,3.05,PI,800)],A5:[P(2.5,2.5,0,2200)],A1:[P(2.5,2.5,PI,600),P(2.5,4.5,PI,1000),P(2.5,4.5,PI*1.5,500),P(.62,4.5,PI*1.5,1000),P(.62,4.5,PI*1.5,2600)]}[id];
+ LR.kf=[k0,...m];if(id==='A5')LR.fx.suck=[200,2200];if(id==='A2')LR.fx.alarm=[0,1400];if(id==='A1'){LR.fx.path=[0,3100];LR.fx.charge=[3100,5700]}}
+function lrPose(now){let el=now-LR.t0,p=LR.kf[0];for(let k=1;k<LR.kf.length;k++){const q=LR.kf[k];if(el<=q.d){const u=el/q.d,e=u<.5?2*u*u:1-((-2*u+2)**2)/2;return{x:p.x+(q.x-p.x)*e,y:p.y+(q.y-p.y)*e,a:p.a+(q.a-p.a)*e}}el-=q.d;p=q}return p}
+const inW=(w,el)=>w&&el>=w[0]&&el<=w[1];
+function lrDraw(now){const f=fitCanvas($('#lr-cv'));if(!f)return;const{c,W,H}=f;const s=Math.floor(Math.min(W-16,H-16)/5),ox=(W-s*5)/2,oy=(H-s*5)/2,X=v=>ox+v*s,Y=v=>oy+v*s;const sv=LR.sv,el=now-LR.t0;
+ c.clearRect(0,0,W,H);
+ for(let i=0;i<5;i++)for(let j=0;j<5;j++){c.fillStyle=(i+j)%2?K.floor:K.tile;c.fillRect(X(i),Y(j),s,s)}
+ if(sv.deg)drawStair(c,X(1),Y(0),s*3,s*2,['b'],4);else if(sv.obs)drawBlock(c,X(1.5),Y(.8),s*2,s*1.05,'sofá');
+ if(!sv.esq)drawBlock(c,X(.9),Y(1.95),s*.92,s*1.3,'armário');
+ const ch=inW(LR.fx.charge,el);drawDock(c,X(0)+4,Y(4.12),s*.24,s*.76,ch);
+ c.strokeStyle=K.ink;c.lineWidth=5;c.strokeRect(X(0),Y(0),s*5,s*5);
+ const pose=lrPose(now),r=s*.36;
+ if(inW(LR.fx.path,el)){c.strokeStyle=K.amber;c.lineWidth=4;c.setLineDash([8,7]);c.lineDashOffset=-now/40;c.beginPath();c.moveTo(X(2.5),Y(2.5));c.lineTo(X(2.5),Y(4.5));c.lineTo(X(.62),Y(4.5));c.stroke();c.setLineDash([])}
+ if(LR.dirt){const sk=LR.fx.suck;LR.dirt.suck=sk?Math.max(0,Math.min(1,(el-sk[0])/(sk[1]-sk[0]))):0;if(LR.dirt.suck<1)drawDirt(c,LR.dirt,X,Y,s,pose.x,pose.y)}
+ if(LR.fx.suck&&inW(LR.fx.suck,el)){for(let i=0;i<3;i++){const u=((now/700)+i/3)%1;c.strokeStyle=al(K.blue,1-u);c.lineWidth=3;c.beginPath();c.arc(X(pose.x),Y(pose.y),r*(1.1+u*.9),0,7);c.stroke()}}
+ const pg=LR.ping;if(pg){const col=pg.v==null?K.blue:(pg.v?K.green:K.red),pu=.5+.5*Math.sin(now/180);c.fillStyle=al(col,.22);c.strokeStyle=col;c.lineWidth=3;
+  const rx=X(2.5),ry=Y(2.5);
+  if(pg.k==='C1'){c.beginPath();c.arc(rx,ry,r+8+pu*6,0,7);c.stroke()}
+  if(pg.k==='C2'||pg.k==='C3'){const far=pg.k==='C2'?Y(1.05):Y(.95);c.beginPath();c.moveTo(rx-r*.6,ry-r*.7);c.lineTo(X(1.75),far);c.lineTo(X(3.25),far);c.lineTo(rx+r*.6,ry-r*.7);c.closePath();c.fill();c.setLineDash([6,5]);c.stroke();c.setLineDash([])}
+  if(pg.k==='C4'){c.beginPath();c.moveTo(rx-r*.8,ry-r*.5);c.lineTo(X(1.02),Y(1.95));c.lineTo(X(1.02),Y(3.05));c.lineTo(rx-r*.8,ry+r*.5);c.closePath();c.fill();c.setLineDash([6,5]);c.stroke();c.setLineDash([])}
+  if(pg.k==='C5'){c.setLineDash([5,5]);c.beginPath();c.arc(rx,ry,r*1.25+pu*4,0,7);c.fill();c.stroke();c.setLineDash([])}}
+ let bat=sv.bat;if(LR.fx.charge){const w=LR.fx.charge;bat=el<w[0]?sv.bat:Math.round(sv.bat+(100-sv.bat)*Math.min(1,(el-w[0])/(w[1]-w[0])))}
+ const alarm=inW(LR.fx.alarm,el)&&Math.floor(now/160)%2===0;
+ drawRobot(c,X(pose.x),Y(pose.y),pose.a,r,{t:now,bat,bump:alarm,led:ch?'#5b93ff':(LR.fx.suck&&inW(LR.fx.suck,el)?'#ffc540':(alarm?'#ff5e56':null))});
+ if(alarm){c.strokeStyle=K.red;c.lineWidth=6;c.beginPath();c.moveTo(X(1),Y(2));c.lineTo(X(4),Y(2));c.stroke()}
+ if(pg&&pg.k==='C1'||ch){c.fillStyle=K.ink;c.font='800 15px Figtree,sans-serif';c.textAlign='center';c.textBaseline='bottom';c.fillText(`${bat}%`,X(pose.x),Y(pose.y)-r-r*.6)}}
+function scPlanMk(s){const p=[{k:'start'}];const r=route(s);r.p.forEach(([id,v])=>{p.push({k:'ask',id});p.push({k:'ans',id,v})});p.push({k:'leaf',id:r.leaf,n:r.p.length});p.push({k:'act',id:r.leaf});return p}
+function scRender(i){const sv=LR.sv,st={},es={},asked={},log=[];let say='Clique em <b>Rodar</b>.',ping=null,dec=0,ask=null,last=null;
+ for(let k=0;k<=i;k++){const e=scPlan[k];last=e;
+  if(e.k==='start'){say='Começa sempre na raiz: <b>C1</b>';ping=null}
+  if(e.k==='ask'){st[e.id]='act';ask=e.id;ping={k:e.id,v:null};say=`<b>${e.id}</b> ${N[e.id].q} &nbsp;Leitura: <b>${FMT(SENS.find(x=>x[0]===e.id)[1],sv[SENS.find(x=>x[0]===e.id)[1]])}</b>`}
+  if(e.k==='ans'){st[e.id]='path';const ch=e.v?N[e.id].sim:N[e.id].nao;es[ch]='on';asked[e.id]=e.v;ask=null;dec++;ping={k:e.id,v:e.v};say=`${e.id}: <b class="${e.v?'yes':'no'}">${e.v?'Sim':'Não'}</b> → vai para <b>${ch}</b>`}
+  if(e.k==='leaf'){IDS.forEach(id=>{if(!st[id])st[id]='dim'});st[e.id]='leaf';ping=null;say=`Ação: <b>${e.id} · ${N[e.id].q}</b> (${e.n} ${e.n===1?'pergunta':'perguntas'})`}
+  if(e.k==='act'){say=`<b>${e.id}</b> ${ACT[e.id]}`}
+  log.push(say)}
+ tS.set(st,es);
+ if(!ping)LR.ping=null;else if(!LR.ping||LR.ping.k!==ping.k||LR.ping.v!==ping.v)LR.ping=ping;
+ const key=scI+':'+JSON.stringify(sv);
+ if(last&&last.k==='act'){if(LR.actKey!==key){LR.actKey=key;lrAct(last.id)}}else if(LR.actKey){lrReset()}
+ $('#sc-say').innerHTML=say;$('#sc-dec').textContent=`${dec} ${dec===1?'decisão':'decisões'}`;
+ $('#sc-log').innerHTML=log.map(t=>`<li>${t}</li>`).join('');const lg=$('#sc-log');lg.scrollTop=lg.scrollHeight;
+ const done=last&&(last.k==='leaf'||last.k==='act');
+ SENS.forEach(([id])=>{const c=$('#an-'+id);if(!c)return;c.innerHTML=id in asked?`<span class="${asked[id]?'yes':'no'}">${asked[id]?'Sim':'Não'}</span>`:(ask===id?'<span class="mut">consultando…</span>':(done?'<span class="skip">nem perguntou</span>':'—'));c.parentElement.classList.toggle('ask',ask===id)})}
+function scPanel(){const sc=SCN[scI],s=LR.sv;
+ $('#sc-sens').innerHTML=SENS.map(([id,k,nm])=>{let rd=FMT(k,s[k]);if(sc.custom)rd=k==='bat'?`<label class="rng" style="color:var(--ink)"><input type="range" id="cu-bat" min="0" max="100" step="5" value="${s.bat}"><b id="cu-batv">${s.bat}%</b></label>`:`<label class="sw"><input type="checkbox" id="cu-${k}" ${s[k]?'checked':''}><span id="cu-${k}v">${FMT(k,s[k])}</span></label>`;return`<tr><td data-l="Nó"><span class="code">${id}</span></td><td data-l="Sensor">${nm}</td><td data-l="Leitura">${rd}</td><td data-l="Resposta" class="an" id="an-${id}">—</td></tr>`}).join('');
+ if(sc.custom){$('#cu-bat').addEventListener('input',e=>{s.bat=+e.target.value;$('#cu-batv').textContent=s.bat+'%';scRe()});['deg','obs','esq','suj'].forEach(k=>$('#cu-'+k).addEventListener('change',e=>{s[k]=e.target.checked;$('#cu-'+k+'v').textContent=FMT(k,s[k]);scRe()}))}}
+let scReT=0;function scRe(){clearTimeout(scReT);scReT=setTimeout(()=>{scPlan=scPlanMk(LR.sv);lrReset();scP.stop();scP.go(-1);scP.play()},250)}
+const scP=mkPlayer($('#sc-ctl'),()=>scPlan.length,scRender,()=>1500);
+function scSel(i){scI=i;$$('.scb').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===i)));LR.sv=SCN[i].s;scPlan=scPlanMk(LR.sv);lrReset();scPanel();scP.stop();scP.go(-1)}
+$$('.scb').forEach(b=>b.addEventListener('click',()=>{scSel(+b.dataset.i);scP.play()}));
+scSel(0);let scFirst=true;
+H.cenarios={enter:()=>{if(scFirst){scFirst=false;setTimeout(()=>{if(cur==='cenarios')scP.play()},600)}},leave:()=>scP.stop()};
+
+/* ---------- altura ---------- */
+const tH=mkTree($('#t-h'),{levels:true});
+const DEP={A1:1,A2:2,A3:4,A4:4,A5:4,A6:4},CMB={A1:16,A2:8,A3:2,A4:2,A5:2,A6:2};
+$('#h-rows').innerHTML=Object.keys(DEP).map(id=>`<div class="drow"><span class="code a">${id}</span><div class="bar"><i style="width:${DEP[id]*25}%"></i></div><b>${DEP[id]}</b><small>${CMB[id]} de 32</small></div>`).join('');
+const HC={pior:'Caminho mais longo: <b>4 arestas</b> = altura.',melhor:'Caminho mais curto: <b>1 aresta</b> (bateria baixa).',todas:'Número na folha = <b>perguntas até a ação</b>.'};
+function hMode(m){$$('#h-btns .btn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));const st={},es={},bd={};
+ if(m==='pior'){['C1','C2','C3','C4','C5'].forEach(i=>st[i]='path');['A3','A4','A5','A6'].forEach(i=>{st[i]='leaf';bd[i]=4});['A1','A2'].forEach(i=>st[i]='dim');['C2','C3','C4','C5','A3','A4','A5','A6'].forEach(i=>es[i]='on')}
+ if(m==='melhor'){IDS.forEach(i=>st[i]='dim');st.C1='path';st.A1='leaf';es.A1='on';bd.A1=1}
+ if(m==='todas'){Object.keys(DEP).forEach(i=>bd[i]=DEP[i])}
+ tH.set(st,es,bd);$('#h-cap').innerHTML=HC[m]}
+$$('#h-btns .btn').forEach(b=>b.addEventListener('click',()=>hMode(b.dataset.m)));hMode('pior');
+
+/* ---------- ao vivo ---------- */
+const LV={W:14,H:9,r:.36,speed:1,run:true,tool:'dirt',
+ furn:[{x:1,y:1,w:3,h:1.2,n:'sofá'},{x:5.6,y:3.8,w:2.6,h:1.6,n:'mesa'},{x:10.8,y:5.6,w:2.4,h:.9,n:'estante'},{x:3.4,y:6.6,w:.9,h:.9,n:'vaso'}],
+ stair:{x:10.4,y:0,w:3.6,h:1.9},dock:{x:.5,y:8.5}};
+const inR=(x,y,R)=>x>=R.x&&x<=R.x+R.w&&y>=R.y&&y<=R.y+R.h;
+const solid=(x,y)=>x<0||y<0||x>LV.W||y>LV.H||LV.furn.some(f=>inR(x,y,f))||LV.boxes.some(b=>inR(x,y,b));
+const cliff=(x,y)=>inR(x,y,LV.stair);
+function bodyHit(x,y){let hc=false;for(let i=0;i<14;i++){const t=i/14*6.283,px=x+Math.cos(t)*LV.r,py=y+Math.sin(t)*LV.r;if(solid(px,py))return'solid';if(cliff(px,py))hc=true}return hc?'cliff':null}
+function sense(){const R=LV.rob,r=LV.r,ray=(da,d)=>[R.x+Math.sin(R.a+da)*d,R.y-Math.cos(R.a+da)*d];
+ const deg=LV.cliffHit||[-.55,0,.55].some(d=>{const[x,y]=ray(d,r+.3);return cliff(x,y)});
+ const obs=LV.bump||[-.55,0,.55].some(d=>{const[x,y]=ray(d,r+.2);return solid(x,y)});
+ const esq=[r+.25,r+.65].every(d=>{const[x,y]=ray(-PI/2,d);return!solid(x,y)&&!cliff(x,y)});
+ const suj=LV.dirt.some(p=>Math.hypot(p.x-R.x,p.y-R.y)<r*.95);
+ return{bat:Math.round(R.bat),deg,obs,esq,suj}}
+const cellFree=(i,j)=>[[0,0],[.38,0],[-.38,0],[0,.38],[0,-.38]].every(([a,b])=>!solid(i+.5+a,j+.5+b)&&!cliff(i+.5+a,j+.5+b));
+function bfs(si,sj,ti,tj){const k=(i,j)=>i+','+j,prev=new Map([[k(si,sj),null]]),q=[[si,sj]];
+ while(q.length){const[i,j]=q.shift();if(i===ti&&j===tj)break;for(const[di,dj]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=LV.W||b>=LV.H||prev.has(k(a,b))||!cellFree(a,b))continue;prev.set(k(a,b),[i,j]);q.push([a,b])}}
+ if(!prev.has(k(ti,tj)))return null;const p=[];let c=[ti,tj];while(c){p.unshift({x:c[0]+.5,y:c[1]+.5});c=prev.get(k(c[0],c[1]))}return p}
+function freeSpot(){for(let t=0;t<60;t++){const x=.7+Math.random()*12.6,y=.7+Math.random()*7.6;if(!bodyHit(x,y)&&Math.hypot(x-LV.dock.x,y-LV.dock.y)>1.2&&Math.hypot(x-LV.rob.x,y-LV.rob.y)>1)return[x,y]}return null}
+function covFree(){let n=0;for(let j=0;j<18;j++)for(let i=0;i<28;i++){const x=i/2+.25,y=j/2+.25;if(!solid(x,y)&&!cliff(x,y))n++}LV.free=n}
+function lvReset(){seed=11;LV.boxes=[];LV.rob={x:.5,y:8.5,a:0,bat:46};LV.act=null;LV.bump=false;LV.cliffHit=false;LV.charging=false;LV.dead=false;LV.evals=0;LV.qs=0;LV.clean=0;LV.spawn=0;LV.flash=0;LV.path=null;LV.warn='';
+ LV.cnt={A1:0,A2:0,A3:0,A4:0,A5:0,A6:0};LV.log=[];LV.last=null;LV.cov=new Uint8Array(28*18);
+ LV.dirt=[[3,3.4],[7.6,1.4],[12,3.9],[2.4,5.4],[9.2,7.6],[5.2,7.3],[12.5,8.1]].map(([x,y])=>mkDirt(x,y,srnd));covFree();lvUI(true)}
+function mkAct(id){const R=LV.rob,A={id,t:0,done:false};
+ if(id==='A6')A.step=dt=>{A.t+=dt;const nx=R.x+Math.sin(R.a)*1.3*dt,ny=R.y-Math.cos(R.a)*1.3*dt,h=bodyHit(nx,ny);if(h){if(h==='cliff')LV.cliffHit=true;else{LV.bump=true;LV.flash=.3}A.done=true;return}R.x=nx;R.y=ny;if(A.t>=.2)A.done=true};
+ else if(id==='A3'||id==='A4'){const tg=R.a+(id==='A3'?-1:1)*(PI/2+(Math.random()-.5));A.step=dt=>{const d=angD(tg,R.a);R.a+=Math.sign(d)*Math.min(Math.abs(d),5.5*dt);if(Math.abs(d)<.01)A.done=true}}
+ else if(id==='A2'){let ph=0,b=0;const tg=R.a+PI+(Math.random()-.5)*.8;LV.flash=.8;A.step=dt=>{if(ph===0){const m=.9*dt,nx=R.x-Math.sin(R.a)*m,ny=R.y+Math.cos(R.a)*m;if(!bodyHit(nx,ny)){R.x=nx;R.y=ny}b+=m;if(b>=.35)ph=1}else{const d=angD(tg,R.a);R.a+=Math.sign(d)*Math.min(Math.abs(d),5*dt);if(Math.abs(d)<.01)A.done=true}}}
+ else if(id==='A5'){const p=LV.dirt.find(p=>Math.hypot(p.x-R.x,p.y-R.y)<LV.r*.95);A.step=dt=>{A.t+=dt;if(p)p.suck=Math.min(1,A.t/.9);if(A.t>=.9){if(p){LV.dirt.splice(LV.dirt.indexOf(p),1);LV.clean++}A.done=true}}}
+ else if(id==='A1'){const path=bfs(Math.min(13,Math.max(0,Math.floor(R.x))),Math.min(8,Math.max(0,Math.floor(R.y))),0,8);LV.path=path;let k=0,ph=path?'go':'stuck';LV.warn=path?'':'Sem caminho até a base!';
+  A.step=dt=>{A.t+=dt;if(ph==='stuck'){if(A.t>1.5)A.done=true;return}
+   if(ph==='go'){const w=path[k];if(!w){ph='charge';LV.path=null;return}const dx=w.x-R.x,dy=w.y-R.y,d=Math.hypot(dx,dy);if(d<.03){k++;return}const ta=Math.atan2(dx,-dy),da=angD(ta,R.a);if(Math.abs(da)>.08){R.a+=Math.sign(da)*Math.min(Math.abs(da),7*dt);return}R.a=ta;const m=Math.min(d,1.8*dt);R.x+=dx/d*m;R.y+=dy/d*m;return}
+   if(ph==='charge'){LV.charging=true;R.bat=Math.min(100,R.bat+32*dt);if(R.bat>=100){ph='out';LV.charging=false}return}
+   const da=angD(0,R.a);if(Math.abs(da)>.02)R.a+=Math.sign(da)*Math.min(Math.abs(da),6*dt);else{R.a=0;A.done=true}}}
+ return A}
+function lvTick(dt){const R=LV.rob;if(LV.dead)return;
+ if(!LV.act){const s=sense();LV.bump=false;LV.cliffHit=false;const r=route(s);LV.evals++;LV.qs+=r.p.length;LV.cnt[r.leaf]++;LV.last={s,r};LV.act=mkAct(r.leaf);
+  const txt=r.p.map(([id,v])=>`${id} ${v?'S':'N'}`).join(' · ')+` → ${r.leaf}`;if(LV.log[0]&&LV.log[0].t===txt)LV.log[0].n++;else{LV.log.unshift({t:txt,n:1});LV.log.length=Math.min(LV.log.length,7)}LV.dirty=true}
+ LV.act.step(dt);if(LV.act.done)LV.act=null;
+ if(!LV.charging){R.bat=Math.max(0,R.bat-dt*(.9+(LV.act&&LV.act.id==='A5'?2:0)));if(R.bat<=0){LV.dead=true;LV.warn='Bateria esgotada. Clique em Recomeçar.'}}
+ const ci=Math.floor(R.x*2),cj=Math.floor(R.y*2);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const i=ci+a,j=cj+b;if(i>=0&&j>=0&&i<28&&j<18)LV.cov[j*28+i]=1}
+ LV.flash=Math.max(0,LV.flash-dt);LV.spawn+=dt;if(LV.spawn>6){LV.spawn=0;if(LV.dirt.length<9){const p=freeSpot();if(p)LV.dirt.push(mkDirt(p[0],p[1],Math.random))}}}
+const tLive=mkTree($('#t-live'),{compact:true});let uiT=0;
+function lvUI(force){const now=performance.now();if(!force&&now-uiT<140)return;uiT=now;const R=LV.rob,b=Math.round(R.bat);
+ $('#lv-bat').textContent=b+'%';const bb=$('#lv-batbar');bb.style.width=b+'%';bb.style.background=b<20?'var(--red)':'var(--green)';
+ $('#lv-batst').textContent=LV.charging?'carregando':(b<20?'abaixo de 20%':'');
+ $('#lv-evals').textContent=LV.evals;$('#lv-qs').textContent=LV.qs;$('#lv-clean').textContent=LV.clean;
+ let v=0;for(let j=0;j<18;j++)for(let i=0;i<28;i++)if(LV.cov[j*28+i]&&!solid(i/2+.25,j/2+.25)&&!cliff(i/2+.25,j/2+.25))v++;$('#lv-cov').textContent=Math.min(100,Math.round(v/LV.free*100))+'%';
+ const id=LV.act?LV.act.id:(LV.last?LV.last.r.leaf:'A6');$('#lv-code').textContent=id;$('#lv-now').textContent=LV.charging?'Voltar à base (carregando)':N[id].q;$('#lv-warn').textContent=LV.warn;
+ const mx=Math.max(1,...Object.values(LV.cnt));$('#lv-bars').innerHTML=Object.keys(LV.cnt).map(k=>`<div class="abar"><span class="code a">${k}</span><div class="bar"><i style="width:${LV.cnt[k]/mx*100}%"></i></div><b>${LV.cnt[k]}</b></div>`).join('');
+ $('#lv-log').innerHTML=LV.log.map(l=>`<li>${l.t}${l.n>1?` ×${l.n}`:''}</li>`).join('');
+ if(LV.dirty&&LV.last){LV.dirty=false;const{st,es}=pathState(LV.last.r,'leaf',true);tLive.set(st,es)}}
+let lvG=null;
+function lvDraw(now){const f=fitCanvas($('#lv-cv'));if(!f)return;const{c,W,H}=f;const s=Math.min(W/14,H/9),ox=(W-s*14)/2,oy=(H-s*9)/2,X=v=>ox+v*s,Y=v=>oy+v*s;lvG={s,ox,oy};const R=LV.rob;
+ c.clearRect(0,0,W,H);c.fillStyle=K.floor;c.fillRect(X(0),Y(0),s*14,s*9);
+ c.strokeStyle=K.tile;c.lineWidth=1;c.beginPath();for(let i=1;i<14;i++){c.moveTo(X(i),Y(0));c.lineTo(X(i),Y(9))}for(let j=1;j<9;j++){c.moveTo(X(0),Y(j));c.lineTo(X(14),Y(j))}c.stroke();
+ c.fillStyle=al(K.blue,.1);for(let j=0;j<18;j++)for(let i=0;i<28;i++)if(LV.cov[j*28+i])c.fillRect(X(i/2),Y(j/2),s/2+.5,s/2+.5);
+ const S=LV.stair;drawStair(c,X(S.x),Y(S.y),S.w*s,S.h*s,['l','b'],5);
+ LV.furn.forEach(f=>drawBlock(c,X(f.x),Y(f.y),f.w*s,f.h*s,f.n));LV.boxes.forEach(b=>drawBlock(c,X(b.x)+3,Y(b.y)+3,b.w*s-6,b.h*s-6,'caixa'));
+ drawDock(c,X(0)+3,Y(8.1),s*.3,s*.8,LV.charging);
+ LV.dirt.forEach(p=>drawDirt(c,p,X,Y,s,R.x,R.y));
+ if(LV.path){c.strokeStyle=K.amber;c.lineWidth=4;c.setLineDash([8,7]);c.lineDashOffset=-now/40;c.beginPath();c.moveTo(X(R.x),Y(R.y));LV.path.forEach(p=>c.lineTo(X(p.x),Y(p.y)));c.stroke();c.setLineDash([])}
+ const s2=LV.last?LV.last.s:null,r=LV.r;
+ if(s2&&!LV.charging){const ray=(da,d,col)=>{c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(X(R.x+Math.sin(R.a+da)*r),Y(R.y-Math.cos(R.a+da)*r));c.lineTo(X(R.x+Math.sin(R.a+da)*d),Y(R.y-Math.cos(R.a+da)*d));c.stroke()};
+  const fc=s2.deg||s2.obs?K.red:al(K.green,.8);[-.55,0,.55].forEach(d=>ray(d,r+.32,fc));ray(-PI/2,r+.65,s2.esq?al(K.green,.8):K.red)}
+ if(LV.act&&LV.act.id==='A5'){for(let i=0;i<3;i++){const u=((now/600)+i/3)%1;c.strokeStyle=al(K.blue,1-u);c.lineWidth=3;c.beginPath();c.arc(X(R.x),Y(R.y),r*s*(1.1+u),0,7);c.stroke()}}
+ const led=LV.charging?'#5b93ff':(LV.act&&LV.act.id==='A5'?'#ffc540':(LV.flash>0?'#ff5e56':(R.bat<20?'#ff5e56':null)));
+ drawRobot(c,X(R.x),Y(R.y),R.a,r*s,{t:now,bat:R.bat,bump:LV.flash>0&&Math.floor(now/120)%2===0,led});
+ c.strokeStyle=K.ink;c.lineWidth=5;c.strokeRect(X(0),Y(0),s*14,s*9)}
+$('#lv-cv').addEventListener('click',e=>{if(!lvG)return;const b=e.currentTarget.getBoundingClientRect(),x=(e.clientX-b.left-lvG.ox)/lvG.s,y=(e.clientY-b.top-lvG.oy)/lvG.s;if(x<0||y<0||x>14||y>9)return;
+ if(LV.tool==='dirt'){if(!solid(x,y)&&!cliff(x,y)){LV.dirt.push(mkDirt(x,y,Math.random))}}
+ else{const i=Math.floor(x),j=Math.floor(y),ex=LV.boxes.findIndex(b=>b.x===i&&b.y===j);if(ex>=0)LV.boxes.splice(ex,1);else{const bx={x:i,y:j,w:1,h:1};const R=LV.rob;const clash=LV.furn.some(f=>!(i+1<=f.x||i>=f.x+f.w||j+1<=f.y||j>=f.y+f.h))||cliff(i+.5,j+.5)||(i===0&&j===8)||(R.x>i-LV.r&&R.x<i+1+LV.r&&R.y>j-LV.r&&R.y<j+1+LV.r);if(!clash)LV.boxes.push(bx)}covFree()}});
+$('#lv-run').onclick=()=>{LV.run=!LV.run;$('#lv-run').textContent=LV.run?'Pausar':'Continuar'};
+$$('#lv-spd .btn').forEach(b=>b.onclick=()=>{LV.speed=+b.dataset.s;$$('#lv-spd .btn').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+$$('#lv-tool .btn').forEach(b=>b.onclick=()=>{LV.tool=b.dataset.t;$$('#lv-tool .btn').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+$('#lv-reset').onclick=()=>{lvReset();LV.run=true;$('#lv-run').textContent='Pausar'};
+lvReset();
+
+/* ---------- laço de animação ---------- */
+let lastT=0;
+function loop(t){const dt=Math.min(.05,Math.max(0,(t-lastT)/1000));lastT=t;
+ if(cur==='cenarios')lrDraw(t);
+ if(cur==='ao-vivo'){if(LV.run){let left=dt*LV.speed;while(left>1e-6){const h=Math.min(.02,left);lvTick(h);left-=h}lvUI()}lvDraw(t)}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+show(location.hash.slice(1)||'abertura');
+}
+</script>
+</body>
+</html>
