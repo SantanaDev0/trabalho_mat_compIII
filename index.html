@@ -819,7 +819,7 @@ $$('#h-btns .btn').forEach(b=>b.addEventListener('click',()=>hMode(b.dataset.m))
 
 /* ---------- ao vivo ---------- */
 const LV={W:14,H:9,r:.36,speed:1,run:true,tool:'dirt',
- furn:[{x:1,y:1,w:3,h:1.2,n:'sofá'},{x:5.6,y:3.8,w:2.6,h:1.6,n:'mesa'},{x:10.8,y:5.6,w:2.4,h:.9,n:'estante'},{x:3.4,y:6.6,w:.9,h:.9,n:'vaso'}],
+ furn:[{x:1.8,y:0,w:3,h:1.15,n:'sofá'},{x:5.6,y:3.8,w:2.6,h:1.6,n:'mesa'},{x:10.8,y:5.6,w:2.4,h:.9,n:'estante'},{x:3.4,y:6.6,w:.9,h:.9,n:'vaso'}],
  stair:{x:10.4,y:0,w:3.6,h:1.9},dock:{x:.5,y:8.5}};
 const inR=(x,y,R)=>x>=R.x&&x<=R.x+R.w&&y>=R.y&&y<=R.y+R.h;
 const solid=(x,y)=>x<0||y<0||x>LV.W||y>LV.H||LV.furn.some(f=>inR(x,y,f))||LV.boxes.some(b=>inR(x,y,b));
@@ -837,22 +837,22 @@ function bfs(si,sj,ti,tj){const k=(i,j)=>i+','+j,prev=new Map([[k(si,sj),null]])
  if(!prev.has(k(ti,tj)))return null;const p=[];let c=[ti,tj];while(c){p.unshift({x:c[0]+.5,y:c[1]+.5});c=prev.get(k(c[0],c[1]))}return p}
 function freeSpot(){for(let t=0;t<60;t++){const x=.7+Math.random()*12.6,y=.7+Math.random()*7.6;if(!bodyHit(x,y)&&Math.hypot(x-LV.dock.x,y-LV.dock.y)>1.2&&Math.hypot(x-LV.rob.x,y-LV.rob.y)>1)return[x,y]}return null}
 function covFree(){let n=0;for(let j=0;j<18;j++)for(let i=0;i<28;i++){const x=i/2+.25,y=j/2+.25;if(!solid(x,y)&&!cliff(x,y))n++}LV.free=n}
-function lvReset(){seed=11;LV.boxes=[];LV.rob={x:.5,y:8.5,a:0,bat:46};LV.act=null;LV.bump=false;LV.cliffHit=false;LV.charging=false;LV.dead=false;LV.evals=0;LV.qs=0;LV.clean=0;LV.spawn=0;LV.flash=0;LV.path=null;LV.warn='';
+function lvReset(){seed=11;LV.boxes=[];LV.rob={x:.5,y:8.5,a:.75,bat:46};LV.act=null;LV.bump=false;LV.cliffHit=false;LV.charging=false;LV.dead=false;LV.evals=0;LV.qs=0;LV.clean=0;LV.spawn=0;LV.flash=0;LV.path=null;LV.warn='';LV.streak=0;
  LV.cnt={A1:0,A2:0,A3:0,A4:0,A5:0,A6:0};LV.log=[];LV.last=null;LV.cov=new Uint8Array(28*18);
  LV.dirt=[[3,3.4],[7.6,1.4],[12,3.9],[2.4,5.4],[9.2,7.6],[5.2,7.3],[12.5,8.1]].map(([x,y])=>mkDirt(x,y,srnd));covFree();lvUI(true)}
 function mkAct(id){const R=LV.rob,A={id,t:0,done:false};
- if(id==='A6')A.step=dt=>{A.t+=dt;const nx=R.x+Math.sin(R.a)*1.3*dt,ny=R.y-Math.cos(R.a)*1.3*dt,h=bodyHit(nx,ny);if(h){if(h==='cliff')LV.cliffHit=true;else{LV.bump=true;LV.flash=.3}A.done=true;return}R.x=nx;R.y=ny;if(A.t>=.2)A.done=true};
- else if(id==='A3'||id==='A4'){const tg=R.a+(id==='A3'?-1:1)*(PI/2+(Math.random()-.5));A.step=dt=>{const d=angD(tg,R.a);R.a+=Math.sign(d)*Math.min(Math.abs(d),5.5*dt);if(Math.abs(d)<.01)A.done=true}}
+ if(id==='A6')A.step=dt=>{A.t+=dt;const nx=R.x+Math.sin(R.a)*1.3*dt,ny=R.y-Math.cos(R.a)*1.3*dt,h=bodyHit(nx,ny);if(h){if(h==='cliff')LV.cliffHit=true;else{LV.bump=true;LV.flash=.3}A.done=true;return}R.x=nx;R.y=ny;if(A.t>=.2){A.done=true;LV.streak=0}};
+ else if(id==='A3'||id==='A4'){const ex=Math.min(LV.streak,5)*.35*Math.random(),tg=R.a+(id==='A3'?-1:1)*(PI/2+(Math.random()-.5)+ex);A.step=dt=>{const d=angD(tg,R.a);R.a+=Math.sign(d)*Math.min(Math.abs(d),5.5*dt);if(Math.abs(d)<.01)A.done=true}}
  else if(id==='A2'){let ph=0,b=0;const tg=R.a+PI+(Math.random()-.5)*.8;LV.flash=.8;A.step=dt=>{if(ph===0){const m=.9*dt,nx=R.x-Math.sin(R.a)*m,ny=R.y+Math.cos(R.a)*m;if(!bodyHit(nx,ny)){R.x=nx;R.y=ny}b+=m;if(b>=.35)ph=1}else{const d=angD(tg,R.a);R.a+=Math.sign(d)*Math.min(Math.abs(d),5*dt);if(Math.abs(d)<.01)A.done=true}}}
  else if(id==='A5'){const p=LV.dirt.find(p=>Math.hypot(p.x-R.x,p.y-R.y)<LV.r*.95);A.step=dt=>{A.t+=dt;if(p)p.suck=Math.min(1,A.t/.9);if(A.t>=.9){if(p){LV.dirt.splice(LV.dirt.indexOf(p),1);LV.clean++}A.done=true}}}
  else if(id==='A1'){const path=bfs(Math.min(13,Math.max(0,Math.floor(R.x))),Math.min(8,Math.max(0,Math.floor(R.y))),0,8);LV.path=path;let k=0,ph=path?'go':'stuck';LV.warn=path?'':'Sem caminho até a base!';
   A.step=dt=>{A.t+=dt;if(ph==='stuck'){if(A.t>1.5)A.done=true;return}
    if(ph==='go'){const w=path[k];if(!w){ph='charge';LV.path=null;return}const dx=w.x-R.x,dy=w.y-R.y,d=Math.hypot(dx,dy);if(d<.03){k++;return}const ta=Math.atan2(dx,-dy),da=angD(ta,R.a);if(Math.abs(da)>.08){R.a+=Math.sign(da)*Math.min(Math.abs(da),7*dt);return}R.a=ta;const m=Math.min(d,1.8*dt);R.x+=dx/d*m;R.y+=dy/d*m;return}
    if(ph==='charge'){LV.charging=true;R.bat=Math.min(100,R.bat+32*dt);if(R.bat>=100){ph='out';LV.charging=false}return}
-   const da=angD(0,R.a);if(Math.abs(da)>.02)R.a+=Math.sign(da)*Math.min(Math.abs(da),6*dt);else{R.a=0;A.done=true}}}
+   const da=angD(.75,R.a);if(Math.abs(da)>.02)R.a+=Math.sign(da)*Math.min(Math.abs(da),6*dt);else{R.a=.75;A.done=true}}}
  return A}
 function lvTick(dt){const R=LV.rob;if(LV.dead)return;
- if(!LV.act){const s=sense();LV.bump=false;LV.cliffHit=false;const r=route(s);LV.evals++;LV.qs+=r.p.length;LV.cnt[r.leaf]++;LV.last={s,r};LV.act=mkAct(r.leaf);
+ if(!LV.act){const s=sense();LV.bump=false;LV.cliffHit=false;const r=route(s);LV.evals++;LV.qs+=r.p.length;LV.cnt[r.leaf]++;if(r.leaf==='A2'||r.leaf==='A3'||r.leaf==='A4')LV.streak++;LV.last={s,r};LV.act=mkAct(r.leaf);
   const txt=r.p.map(([id,v])=>`${id} ${v?'S':'N'}`).join(' · ')+` → ${r.leaf}`;if(LV.log[0]&&LV.log[0].t===txt)LV.log[0].n++;else{LV.log.unshift({t:txt,n:1});LV.log.length=Math.min(LV.log.length,7)}LV.dirty=true}
  LV.act.step(dt);if(LV.act.done)LV.act=null;
  if(!LV.charging){R.bat=Math.max(0,R.bat-dt*(.9+(LV.act&&LV.act.id==='A5'?2:0)));if(R.bat<=0){LV.dead=true;LV.warn='Bateria esgotada. Clique em Recomeçar.'}}
